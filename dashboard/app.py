@@ -1,0 +1,3370 @@
+
+import sys
+import hashlib
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+import streamlit.components.v2 as components_v2
+from sklearn.model_selection import GroupShuffleSplit
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.data_loader import load_csv
+from src.feature_selector import select_features
+from src.anomaly_detector import train_detector, predict_anomalies
+from src.explainer import explain_record
+from src.evaluator import (
+    detect_label_column,
+    evaluate_torch_autoencoder,
+    evaluate_supervised_model,
+    get_unmapped_label_counts,
+    normalize_dataset_labels,
+    prepare_features,
+)
+from src.soc_visualizations import (
+    DESTINATION_COUNTRY_ALIASES,
+    DESTINATION_IP_ALIASES,
+    SEVERITY_COLORS,
+    SEVERITY_ORDER,
+    SOURCE_COUNTRY_ALIASES,
+    SOURCE_IP_ALIASES,
+    TIMESTAMP_ALIASES,
+    assign_relative_severity,
+    build_geospatial_threats,
+    find_traffic_column,
+    make_global_threat_map,
+)
+from src.soc_dashboard_queue import select_ranked_events_per_severity
+
+
+# =====================================================
+# PAGE CONFIGURATION
+# =====================================================
+
+st.set_page_config(
+    page_title="AI Threat Hunting Platform",
+    page_icon=":material/security:",
+    layout="wide"
+)
+
+
+# =====================================================
+# CUSTOM STYLING
+# Keep the visual system in a dedicated stylesheet so it is loaded on every rerun.
+SOC_THEME_PATH = Path(__file__).with_name("soc_theme.css")
+st.html(SOC_THEME_PATH.read_text(encoding="utf-8"))
+
+
+SOC_COMPONENT_DIST = Path(__file__).with_name("components") / "soc_control_room" / "dist"
+
+
+@st.cache_resource(show_spinner=False)
+def _registered_soc_control_room(build_fingerprint):
+    """Register one cached React bundle version with Streamlit Components v2."""
+    css = (SOC_COMPONENT_DIST / "soc-control-room.css").read_text(encoding="utf-8")
+    javascript = (SOC_COMPONENT_DIST / "soc-control-room.js").read_text(encoding="utf-8")
+    return components_v2.component(
+        f"soc_control_room_{build_fingerprint}",
+        html='<div class="soc-control-room-root" data-soc-control-room-root></div>',
+        css=css,
+        js=javascript,
+        isolate_styles=True,
+    )
+
+
+def render_soc_control_room(data):
+    """Render the bundled React console with a build-aware component key."""
+    css_path = SOC_COMPONENT_DIST / "soc-control-room.css"
+    js_path = SOC_COMPONENT_DIST / "soc-control-room.js"
+    asset_hash = hashlib.sha256(
+        css_path.read_bytes() + js_path.read_bytes()
+    ).hexdigest()[:16]
+    return _registered_soc_control_room(asset_hash)(
+        data=data,
+        key=f"soc-control-room-{asset_hash}",
+        height="content",
+        on_investigate_change=lambda: None,
+    )
+
+
+def render_soc_chart(figure, **options):
+    """Apply consistent glass-SOC hover and transition styling to Plotly figures."""
+    if hasattr(figure, "update_layout"):
+        chart_key = options.get("key")
+        figure.update_layout(
+            transition={"duration": 380, "easing": "cubic-in-out"},
+            hoverlabel={
+                "bgcolor": "#091629",
+                "bordercolor": "#39D5FF",
+                "font": {"color": "#EAF4FF"},
+            },
+            paper_bgcolor="rgba(0,0,0,0)",
+            uirevision=str(chart_key) if chart_key is not None else None,
+        )
+        options.setdefault(
+            "alt",
+            "Interactive network traffic chart. Hover over plotted marks to inspect values and severity.",
+        )
+    return st.plotly_chart(figure, **options)
+
+
+# CONSTANTS
+# =====================================================
+
+BENIGN_VALUES = {
+    "benign",
+    "normal",
+    "0",
+    "0.0",
+}
+
+ATTACK_TYPE_COLUMNS = (
+    "attack_cat",
+    "attack category",
+    "attack_category",
+    "attack type",
+    "attack_type",
+    "attack name",
+    "attack_name",
+    "event type",
+    "event_type",
+    "alert type",
+    "alert_type",
+)
+
+SOURCE_IP_COLUMNS = (
+    "source ip",
+    "source ip address",
+    "src ip",
+    "src_ip",
+    "srcip",
+    "source address",
+    "src address",
+    "src_addr",
+)
+
+ACTIVITY_TIME_COLUMNS = (
+    "timestamp",
+    "time stamp",
+    "datetime",
+    "date time",
+    "event time",
+    "activity time",
+    "stime",
+    "starttime",
+    "start timestamp",
+    "flow start",
+    "flow start time",
+    "start time",
+    "ltime",
+    "endtime",
+    "end timestamp",
+    "ts",
+)
+
+
+def identify_benign_records(df, label_column):
+    """Identify benign records using recognised label values."""
+
+    if label_column is None:
+        return None
+
+    labels = (
+        df[label_column]
+        .astype("string")
+        .str.strip()
+        .str.lower()
+    )
+
+    return labels.isin(BENIGN_VALUES)
+
+
+def find_attack_type_column(df, label_column=None):
+    """Find an explicit attack category or a multi-class label column."""
+    columns_by_name = {normalize_column_name(column): column for column in df.columns}
+    for candidate in ATTACK_TYPE_COLUMNS:
+        normalized_candidate = normalize_column_name(candidate)
+        if normalized_candidate in columns_by_name:
+            return columns_by_name[normalized_candidate]
+
+    if label_column is not None and label_column in df.columns:
+        if df[label_column].nunique(dropna=True) > 2:
+            return label_column
+
+    return None
+
+
+def normalize_column_name(column):
+    return " ".join(
+        str(column).strip().lower().replace("_", " ").replace("-", " ").split()
+    )
+
+
+def find_column_by_aliases(df, aliases):
+    columns_by_name = {normalize_column_name(column): column for column in df.columns}
+    for alias in aliases:
+        column = columns_by_name.get(normalize_column_name(alias))
+        if column is not None:
+            return column
+    return None
+
+
+def display_record_value(value):
+    if value is None or pd.isna(value):
+        return "Not provided"
+    return str(value).strip() or "Not provided"
+
+
+def dismiss_priority_alert_popup():
+    """Clear the alert when an analyst closes the modal with Escape or its X."""
+    st.session_state.pop("soc_alert_popup", None)
+
+
+@st.dialog(
+    "Threat alert · dataset analysis",
+    width="small",
+    icon=":material/warning:",
+    on_dismiss=dismiss_priority_alert_popup,
+)
+def render_priority_alert_popup(alert):
+    """Show one new high-priority dataset alert in a centered caution modal."""
+    with st.container(key="soc-alert-popup-panel"):
+        severity_class = str(alert["severity"]).lower()
+        st.markdown(
+            f"<div class='soc-alert-severity soc-alert-severity-{severity_class}'>"
+            f"{alert['severity']} priority · analyst review</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(f"### {alert['severity']} severity threat candidate")
+        st.error(
+            "A suspicious network record was flagged for analyst review.",
+            title="Caution · investigate before taking action",
+            icon=":material/warning:",
+        )
+        for label, value in alert["details"]:
+            st.markdown(f"**{label}**")
+            st.text(str(value))
+        st.caption(
+            "Dataset analysis only · this is a model lead, not proof of compromise or a live alert."
+        )
+
+        investigate_column, acknowledge_column = st.columns(2)
+        if investigate_column.button(
+            "Investigate threat",
+            key=f"popup_investigate_{alert['record_index']}",
+            width="stretch",
+        ):
+            st.session_state["investigation_anomaly_record"] = alert["record_index"]
+            st.session_state["investigation_severity_filter"] = alert["severity"]
+            st.session_state["_soc_next_app_page"] = "Investigate Threats & Remedies"
+            st.session_state.pop("soc_alert_popup", None)
+            st.rerun()
+        if acknowledge_column.button(
+            "Acknowledge alert",
+            key=f"popup_acknowledge_{alert['record_index']}",
+            width="stretch",
+        ):
+            acknowledged = st.session_state.setdefault("soc_acknowledged_alert_ids", set())
+            acknowledged.add(alert["alert_id"])
+            st.session_state.pop("soc_alert_popup", None)
+            st.rerun()
+
+        if st.button(
+            "Review later",
+            key=f"popup_dismiss_{alert['record_index']}",
+            width="content",
+        ):
+            st.session_state.pop("soc_alert_popup", None)
+            st.rerun()
+
+
+def build_anomaly_flag_reason(selected, deviations, known_patterns):
+    model_name = selected.get("model_name", "Isolation Forest")
+    if model_name == "PyTorch Deep Autoencoder":
+        threshold = selected.get("detection_threshold")
+        reasons = [
+            "The PyTorch deep autoencoder marked this record as unusual. "
+            f"Mean scaled squared reconstruction error: {selected['anomaly_score']:.6f}. "
+            f"Relative anomaly percentile: {selected['anomaly_percentile']:.2f}%."
+        ]
+        if threshold is not None and np.isfinite(threshold):
+            reasons.append(
+                f"It met or exceeded the validation-reference cutoff {threshold:.6f}."
+            )
+    else:
+        reasons = [
+            "Isolation Forest marked this record as anomalous.",
+            f"Anomaly score: {selected['anomaly_score']:.6f}; "
+            f"relative anomaly percentile: {selected['anomaly_percentile']:.2f}%.",
+        ]
+    if not deviations.empty:
+        top_deviations = deviations.nlargest(3, "robust_deviation")
+        feature_summary = ", ".join(
+            f"{row['feature']} (deviation {row['robust_deviation']:.2f})"
+            for _, row in top_deviations.iterrows()
+        )
+        reasons.append(
+            "Largest differences from the benign reference: "
+            f"{feature_summary}."
+        )
+    if known_patterns:
+        pattern_names = ", ".join(item["pattern"] for item in known_patterns)
+        reasons.append(
+            f"Known-pattern checks raised these review hints: {pattern_names}."
+        )
+    reasons.append(
+        "These signals explain model unusualness; they do not prove attack causation."
+    )
+    return " ".join(reasons)
+
+
+def render_investigation_documentation(
+    dataset,
+    record,
+    record_id,
+    event_type,
+    why_flagged,
+    case_key,
+):
+    """Show and save the requested investigation fields for the selected row."""
+    source_column = find_column_by_aliases(dataset, SOURCE_IP_COLUMNS)
+    time_column = find_column_by_aliases(dataset, ACTIVITY_TIME_COLUMNS)
+    source_ip = (
+        display_record_value(record[source_column])
+        if source_column is not None
+        else "Not provided by dataset"
+    )
+    activity_time = (
+        display_record_value(record[time_column])
+        if time_column is not None
+        else "Not provided by dataset"
+    )
+    event_type_text = display_record_value(event_type)
+    notes_by_case = st.session_state.setdefault("investigation_observations", {})
+    notes_key = str(case_key)
+
+    st.markdown("### Investigation Record")
+    st.markdown(f"**Source IP address:** {source_ip}")
+    st.markdown(f"**Event type:** {event_type_text}")
+    st.markdown(f"**Time of activity:** {activity_time}")
+    st.markdown(f"**Why the event was flagged:** {why_flagged}")
+    observations = st.text_area(
+        "Investigation observations",
+        value=notes_by_case.get(notes_key, ""),
+        height=140,
+        key=f"investigation_observations_{notes_key}",
+        placeholder=(
+            "Record corroborating logs, affected assets, analyst findings, "
+            "and follow-up actions."
+        ),
+    )
+
+    save_column, download_column = st.columns(2)
+    if save_column.button(
+        "Save investigation record",
+        key=f"save_investigation_record_{notes_key}",
+    ):
+        notes_by_case[notes_key] = observations.strip()
+        st.success("Investigation observations saved for this record.")
+
+    report = pd.DataFrame(
+        [
+            {
+                "record_id": str(record_id),
+                "source_ip_address": source_ip,
+                "event_type": event_type_text,
+                "activity_time": activity_time,
+                "why_flagged": why_flagged,
+                "investigation_observations": observations.strip(),
+            }
+        ]
+    )
+    filename_suffix = "".join(
+        character if character.isalnum() or character in "-_" else "_"
+        for character in notes_key
+    )
+    download_column.download_button(
+        "Download investigation record",
+        data=report.to_csv(index=False).encode("utf-8"),
+        file_name=f"threat_investigation_{filename_suffix}.csv",
+        mime="text/csv",
+        key=f"download_investigation_record_{notes_key}",
+    )
+    st.caption(
+        "Saved observations remain available in this session. Download the CSV "
+        "to keep a durable copy of the investigation record."
+    )
+
+
+def render_attack_type_distribution(dataset, flagged_indices, label_column):
+    """Show dataset-provided attack labels for records flagged by the model."""
+    attack_type_column = find_attack_type_column(dataset, label_column)
+    if attack_type_column is None:
+        st.info(
+            "This dataset does not provide a specific attack category. "
+            "A binary label alone cannot identify the attack type."
+        )
+        return
+
+    labels = (
+        dataset.loc[flagged_indices, attack_type_column]
+        .astype("string")
+        .str.strip()
+        .replace("", pd.NA)
+        .fillna("Unknown / missing")
+    )
+    if labels.empty:
+        st.info("No flagged records are available to group by attack type.")
+        return
+
+    counts = (
+        labels.value_counts()
+        .head(12)
+        .sort_values(ascending=True)
+        .rename_axis("Dataset attack label")
+        .reset_index(name="Flagged records")
+    )
+    st.caption(
+        f"Using '{attack_type_column}' from the uploaded dataset. Counts show "
+        "the labels attached to flagged records, including benign labels when present. "
+        "They provide context and do not establish what caused an alert."
+    )
+    fig = px.bar(
+        counts,
+        x="Flagged records",
+        y="Dataset attack label",
+        orientation="h",
+        color_discrete_sequence=[SEVERITY_COLORS["Critical"]],
+        labels={"Dataset attack label": "Dataset-provided category"},
+    )
+    fig.update_layout(
+        height=max(300, 34 * len(counts)),
+        margin={"l": 8, "r": 12, "t": 12, "b": 8},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font_color="#D7E4F5",
+        showlegend=False,
+    )
+    render_soc_chart(fig, width="stretch", theme="streamlit", key="attack_category_chart")
+
+
+def render_global_threat_map(dataset, results, label_column):
+    """Render a global view using only coordinates supplied by the dataset."""
+    st.markdown('<div id="soc-global-map"></div>', unsafe_allow_html=True)
+    st.subheader("Global Threat Map", icon=":material/public:")
+    st.caption(
+        "Dataset analysis view · country outlines use bundled Natural Earth data; threat locations and paths require coordinates in the uploaded CSV. IP addresses are never geolocated or simulated here."
+    )
+
+    severity_choice = st.selectbox(
+        "Map severity", ["All severities", *SEVERITY_ORDER[:-1]], key="map_severity_filter"
+    )
+    attack_column = find_attack_type_column(dataset, label_column)
+    if attack_column is not None:
+        flagged_indices = results.index[results["prediction"] == -1]
+        attack_options = (
+            dataset.loc[flagged_indices, attack_column]
+            .astype("string").dropna().str.strip().replace("", pd.NA).dropna()
+            .value_counts().head(30).index.astype(str).tolist()
+        )
+    else:
+        attack_options = []
+    map_filter_cols = st.columns([1, 1, 2])
+    with map_filter_cols[0]:
+        attack_choice = st.selectbox(
+            "Attack type",
+            ["All attack types", *attack_options],
+            key="map_attack_filter",
+        )
+    with map_filter_cols[1]:
+        time_choice = st.selectbox(
+            "Time range",
+            ["All records", "Last 1 hour in file", "Last 24 hours in file", "Last 7 days in file"],
+            key="map_time_filter",
+            help="Relative to the newest timestamp in this uploaded file; this is not a live clock.",
+        )
+    map_data = build_geospatial_threats(
+        dataset,
+        results,
+        severity_filter=severity_choice,
+        attack_type_column=attack_column,
+        attack_type_filter=attack_choice,
+        time_range=time_choice,
+    )
+    with map_filter_cols[2]:
+        if map_data.get("available"):
+            st.metric(
+                "Mapped suspicious records",
+                f"{map_data['filtered_event_count']:,}",
+                help="Only flagged CSV records with valid supplied coordinates are plotted.",
+            )
+    if time_choice != "All records" and not map_data.get("timestamp_column"):
+        st.caption("No recognized timestamp column was found; the map time filter cannot be applied.")
+    if not map_data.get("available"):
+        st.info(map_data.get("reason", "Map data is unavailable."))
+
+    map_selection = render_soc_chart(
+        make_global_threat_map(map_data),
+        width="stretch",
+        theme="streamlit",
+        key="soc_global_threat_map",
+        alt="World map with country boundaries; plotted points only appear when supplied dataset coordinates are available.",
+        on_select="rerun",
+        selection_mode="points",
+        config={"displaylogo": False, "scrollZoom": True},
+    )
+    if not map_data.get("available"):
+        return
+    selected_map_points = map_selection.selection.points
+    if selected_map_points:
+        selected_customdata = selected_map_points[-1].get("customdata", [])
+        if len(selected_customdata) > 3:
+            try:
+                selected_record_index = int(selected_customdata[3])
+            except (TypeError, ValueError):
+                selected_record_index = selected_customdata[3]
+            if selected_record_index in dataset.index:
+                st.markdown("#### Selected map event")
+                selected_event = dataset.loc[selected_record_index]
+                st.write(selected_event.to_frame().T)
+                if st.button("Investigate selected map event", key="investigate_map_event"):
+                    st.session_state["investigation_anomaly_record"] = selected_record_index
+                    st.session_state["investigation_severity_filter"] = results.loc[selected_record_index, "severity"]
+                    st.session_state["_soc_next_app_page"] = "Investigate Threats & Remedies"
+                    st.rerun()
+    if map_data.get("routes", pd.DataFrame()).empty:
+        st.caption("No source-to-destination paths were drawn because paired endpoint coordinates are not present.")
+
+    country_columns = [
+        column for column in (
+            map_data.get("source_country_column"),
+            map_data.get("destination_country_column"),
+        ) if column and column in map_data["events"].columns
+    ]
+    if country_columns:
+        country_data = pd.concat(
+            [map_data["events"][column].dropna().astype(str).rename("Country") for column in country_columns],
+            ignore_index=True,
+        ).value_counts().head(12).rename_axis("Country").reset_index(name="Flagged events")
+        if not country_data.empty:
+            country_fig = px.bar(
+                country_data.sort_values("Flagged events"),
+                x="Flagged events", y="Country", orientation="h",
+                color_discrete_sequence=[SEVERITY_COLORS["High"]],
+            )
+            country_fig.update_layout(
+                height=max(280, 30 * len(country_data)),
+                margin={"l": 6, "r": 8, "t": 8, "b": 8},
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                font_color="#D7E4F5", showlegend=False,
+            )
+            st.markdown("#### Countries in supplied telemetry")
+            render_soc_chart(country_fig, width="stretch", theme="streamlit", key="country_threat_chart")
+
+
+def render_dashboard_placeholder(total_records=None):
+    """Keep the SOC workspace visible before analysis without inventing metrics."""
+    record_display = "—" if total_records is None else f"{total_records:,}"
+    st.markdown('<div id="soc-overview"></div>', unsafe_allow_html=True)
+    st.subheader("Detection summary", icon=":material/analytics:")
+    overview = st.columns(4)
+    overview[0].metric("Dataset records", record_display)
+    overview[1].metric("Detection status", "Awaiting run")
+    overview[2].metric("Prediction rate", "—")
+    overview[3].metric("Held-out accuracy", "Unavailable")
+    st.caption(
+        "Accuracy requires labelled held-out evaluation. Prediction rate and threat counts appear after detection runs."
+    )
+
+    st.markdown("#### Threat severity triage")
+    severity = st.columns(4)
+    for column, name in zip(severity, ("Critical", "High", "Medium", "Low")):
+        column.metric(name, "—")
+
+    st.markdown('<div id="soc-global-map"></div>', unsafe_allow_html=True)
+    st.subheader("Global threat map", icon=":material/public:")
+    st.caption(
+        "Dataset analysis only · country outlines use bundled Natural Earth data. Threat markers require latitude/longitude fields in the CSV; no IP geolocation or simulated attack data is added."
+    )
+    render_soc_chart(
+        make_global_threat_map({
+            "available": False,
+            "reason": "Upload geolocated telemetry and run detection to display mapped events.",
+        }),
+        width="stretch",
+        theme="streamlit",
+        key="soc_global_threat_map_placeholder",
+        alt="Neutral world map with country boundaries; no threat locations are plotted before analysis.",
+        config={"displaylogo": False, "scrollZoom": True},
+    )
+
+    st.markdown('<div id="soc-live-monitoring"></div>', unsafe_allow_html=True)
+    st.subheader("Threat monitoring", icon=":material/notifications_active:")
+    st.info("Dataset analysis · not live. Upload a CSV and run detection to populate the alert queue and history.")
+
+    st.markdown('<div id="soc-anomaly-detection"></div>', unsafe_allow_html=True)
+    st.subheader("AI anomaly detection", icon=":material/troubleshoot:")
+    st.caption("Detection controls and a progress view are shown after a dataset is loaded.")
+    st.markdown('<div id="soc-pytorch"></div>', unsafe_allow_html=True)
+    st.caption("PyTorch autoencoder training is available from the detection model selector after upload.")
+
+    st.markdown('<div id="soc-investigation"></div>', unsafe_allow_html=True)
+    st.subheader("Threat investigation & remedies", icon=":material/manage_search:")
+    st.info("Investigation records, event context, and response guidance appear after a detection run.")
+
+    st.markdown('<div id="soc-traffic-analysis"></div>', unsafe_allow_html=True)
+    st.subheader("Network traffic analysis", icon=":material/show_chart:")
+    st.caption("Severity scatter plots, anomaly distributions, traffic trends, and attack categories are waiting for analyzed records.")
+
+    st.markdown('<div id="soc-model-performance"></div>', unsafe_allow_html=True)
+    st.subheader("Model performance", icon=":material/monitoring:")
+    st.info("No accuracy is inferred for unsupervised detection. Run a labelled held-out evaluation to measure performance.")
+
+    st.markdown('<div id="soc-reports"></div>', unsafe_allow_html=True)
+    st.subheader("Reports & export", icon=":material/description:")
+    st.caption("A CSV report becomes available after detection or held-out evaluation.")
+    st.markdown('<div id="soc-settings"></div>', unsafe_allow_html=True)
+    st.subheader("Settings", icon=":material/settings:")
+    st.caption("Model, reference sampling, and threshold settings are available once a dataset is loaded.")
+
+
+def render_alert_monitoring(dataset, results, label_column):
+    """Render dataset-derived alerts with per-record acknowledgement and triage actions."""
+    st.markdown('<div id="soc-live-monitoring"></div>', unsafe_allow_html=True)
+    st.subheader("Threat monitoring · Dataset analysis", icon=":material/notifications_active:")
+    st.caption(
+        "These alerts are calculated from the uploaded CSV snapshot. This dashboard is not connected "
+        "to a live event stream and does not automatically block traffic."
+    )
+
+    source_column = find_traffic_column(dataset, SOURCE_IP_ALIASES)
+    destination_column = find_traffic_column(dataset, DESTINATION_IP_ALIASES)
+    timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
+    attack_column = find_attack_type_column(dataset, label_column)
+    source_columns = [
+        column for column in (source_column, destination_column, timestamp_column, attack_column)
+        if column is not None
+    ]
+    records = dataset.loc[results.index, source_columns].copy() if source_columns else pd.DataFrame(index=results.index)
+    model_fields = [column for column in ("prediction", "severity", "anomaly_score", "anomaly_percentile") if column in results]
+    for column in model_fields:
+        records[f"_model_{column}"] = results[column]
+    records["_record_index"] = records.index
+    records["_event_type"] = (
+        records[attack_column].astype("string").fillna("Not provided").astype(str)
+        if attack_column else "Not provided"
+    )
+    if timestamp_column:
+        records["_event_time"] = pd.to_datetime(records[timestamp_column], errors="coerce", utc=True)
+
+    if st.session_state.pop("soc_new_alerts_pending", False):
+        notified = st.session_state.setdefault("soc_notified_alert_ids", set())
+        fingerprint = st.session_state.get("dataset_fingerprint", "dataset")
+        high_critical = results.loc[
+            (results["prediction"] == -1)
+            & results["severity"].isin(["Critical", "High"])
+        ].copy()
+        new_indices = [
+            index for index in high_critical.index
+            if f"{fingerprint}:{index}" not in notified
+        ]
+        new_alert_ids = {f"{fingerprint}:{index}" for index in new_indices}
+        notified.update(new_alert_ids)
+        if new_indices and not st.session_state.get("soc_alert_popup"):
+            candidates = high_critical.loc[new_indices].copy()
+            candidates["_severity_rank"] = candidates["severity"].map(
+                {"Critical": 0, "High": 1}
+            )
+            candidates = candidates.sort_values(
+                ["_severity_rank", "anomaly_score"],
+                ascending=[True, False],
+                na_position="last",
+            )
+            record_index = candidates.index[0]
+            traffic_record = dataset.loc[record_index]
+            severity = str(results.loc[record_index, "severity"])
+            attack_value = traffic_record[attack_column] if attack_column else None
+            score = results.loc[record_index, "anomaly_score"]
+            details = [
+                ("Event type", display_record_value(attack_value)),
+                (
+                    "Source IP address",
+                    display_record_value(traffic_record[source_column]) if source_column else "Not provided",
+                ),
+                (
+                    "Destination IP address",
+                    display_record_value(traffic_record[destination_column]) if destination_column else "Not provided",
+                ),
+                (
+                    "Time of activity",
+                    display_record_value(traffic_record[timestamp_column]) if timestamp_column else "Not provided",
+                ),
+                ("Anomaly score", f"{float(score):.6g}" if pd.notna(score) else "Not available"),
+            ]
+            st.session_state["soc_alert_popup"] = {
+                "record_index": record_index,
+                "severity": severity,
+                "alert_id": f"{fingerprint}:{record_index}",
+                "details": details,
+            }
+
+    priority_alert = st.session_state.get("soc_alert_popup")
+    if priority_alert:
+        render_priority_alert_popup(priority_alert)
+
+    alerts = records.loc[records["_model_prediction"] == -1].copy()
+    filter_cols = st.columns([1, 1, 1.4, 1.4])
+    with filter_cols[0]:
+        severity_filter = st.multiselect(
+            "Severity", ["Critical", "High", "Medium", "Low"],
+            default=["Critical", "High"], key="monitor_severity_filter",
+        )
+    with filter_cols[1]:
+        time_filter = st.selectbox(
+            "Time range", ["All records", "Last 1 hour in file", "Last 24 hours in file", "Last 7 days in file"],
+            key="monitor_time_filter",
+            help="Relative to the latest timestamp in the uploaded file.",
+        )
+    with filter_cols[2]:
+        source_search = st.text_input(
+            "Source IP contains", key="monitor_source_ip_filter",
+            disabled=source_column is None,
+            placeholder="No source IP field" if source_column is None else "Filter by source IP",
+        )
+    with filter_cols[3]:
+        event_options = sorted(
+            alerts["_event_type"].dropna().astype(str).value_counts().head(100).index.tolist()
+        )
+        event_filter = st.selectbox(
+            "Event category", ["All categories", *event_options[:100]], key="monitor_event_filter"
+        )
+
+    filtered = alerts.loc[alerts["_model_severity"].isin(severity_filter)].copy()
+    if source_column and source_search.strip():
+        filtered = filtered.loc[
+            filtered[source_column].astype("string").str.contains(source_search.strip(), case=False, na=False, regex=False)
+        ]
+    if event_filter != "All categories":
+        filtered = filtered.loc[filtered["_event_type"] == event_filter]
+    time_windows = {
+        "Last 1 hour in file": pd.Timedelta(hours=1),
+        "Last 24 hours in file": pd.Timedelta(days=1),
+        "Last 7 days in file": pd.Timedelta(days=7),
+    }
+    if time_filter in time_windows and timestamp_column:
+        newest = records["_event_time"].max()
+        if pd.notna(newest):
+            filtered = filtered.loc[filtered["_event_time"] >= newest - time_windows[time_filter]]
+    elif time_filter in time_windows and not timestamp_column:
+        st.caption("This dataset has no recognized timestamp field; the time filter is not applied.")
+
+    st.markdown(f"**{len(filtered):,} matching alert records** · {len(alerts):,} total flagged records")
+    if filtered.empty:
+        st.info("No alerts match the selected filters.")
+    else:
+        acknowledged = st.session_state.setdefault("soc_acknowledged_alert_ids", set())
+        fingerprint = st.session_state.get("dataset_fingerprint", "dataset")
+        alert_items = filtered.loc[filtered["_model_severity"].isin(["Critical", "High"])].head(8)
+        for record_index, event in alert_items.iterrows():
+            alert_id = f"{fingerprint}:{record_index}"
+            is_acknowledged = alert_id in acknowledged
+            if is_acknowledged and not show_acknowledged_alerts:
+                continue
+            with st.container(border=True):
+                detail_cols = st.columns([1.0, 2.0, 2.0, 1.3, 1.0])
+                severity = event["_model_severity"]
+                badge_class = f"soc-severity-{severity.lower()}"
+                detail_cols[0].markdown(
+                    f"<span class='soc-severity {badge_class}'>{severity}</span>",
+                    unsafe_allow_html=True,
+                )
+                detail_cols[1].markdown(f"**{event['_event_type']}**")
+                detail_cols[2].markdown(
+                    f"Source: {event[source_column] if source_column else 'Not provided'}"
+                )
+                detail_cols[3].markdown(
+                    f"Score: {float(event['_model_anomaly_score']):.5f}"
+                    if pd.notna(event.get("_model_anomaly_score")) else "Score: —"
+                )
+                detail_cols[4].markdown("Acknowledged" if is_acknowledged else "New")
+                if destination_column:
+                    st.caption(f"Destination: {event[destination_column]}")
+                if timestamp_column:
+                    st.caption(f"Dataset time: {event.get(timestamp_column, 'Not provided')}")
+                actions = st.columns([1, 1, 5])
+                if actions[0].button("Investigate", key=f"soc_investigate_{record_index}"):
+                    st.session_state["investigation_anomaly_record"] = record_index
+                    st.session_state["investigation_severity_filter"] = severity
+                    st.session_state["_soc_next_app_page"] = "Investigate Threats & Remedies"
+                    st.rerun()
+                if actions[1].button(
+                    "Unacknowledge" if is_acknowledged else "Acknowledge",
+                    key=f"soc_ack_{record_index}",
+                ):
+                    if is_acknowledged:
+                        acknowledged.discard(alert_id)
+                    else:
+                        acknowledged.add(alert_id)
+                    st.rerun()
+
+    if show_acknowledged_alerts:
+        history = alerts.copy()
+        fingerprint = st.session_state.get("dataset_fingerprint", "dataset")
+        history["Alert status"] = [
+            "Acknowledged" if f"{fingerprint}:{idx}" in st.session_state.get("soc_acknowledged_alert_ids", set()) else "Open"
+            for idx in history.index
+        ]
+        with st.expander("Alert history · latest 100 flagged records", expanded=False):
+            view_columns = [column for column in (
+                "Alert status", "_model_severity", "_event_type", "_event_time",
+                source_column, destination_column, "_model_anomaly_score", "_record_index",
+            ) if column and column in history.columns]
+            st.dataframe(history[view_columns].head(100), width="stretch", hide_index=True)
+
+
+def render_model_activity(dataset, results, training_history=None):
+    """Render score, activity, source, and model training charts when fields exist."""
+    if training_history:
+        history_frame = pd.DataFrame(training_history)
+        if not history_frame.empty:
+            history_frame.index.name = "epoch"
+            history_frame = history_frame.reset_index()
+            st.markdown("#### PyTorch reconstruction training")
+            fig = px.line(
+                history_frame, x="epoch", y=[column for column in ("train_loss", "validation_loss") if column in history_frame],
+                markers=True, labels={"value": "Mean squared error", "variable": "Loss"},
+            )
+            fig.update_layout(
+                height=330, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
+            )
+            render_soc_chart(fig, width="stretch", theme="streamlit", key="torch_training_curve")
+
+    if "anomaly_score" in results:
+        score_data = results[["anomaly_score", "severity"]].copy()
+        score_data["anomaly_score"] = pd.to_numeric(score_data["anomaly_score"], errors="coerce")
+        score_data = score_data.replace([np.inf, -np.inf], np.nan).dropna(subset=["anomaly_score"])
+        if not score_data.empty:
+            score_fig = px.histogram(
+                score_data, x="anomaly_score", color="severity", nbins=44,
+                barmode="overlay", opacity=.78,
+                color_discrete_map=SEVERITY_COLORS,
+                category_orders={"severity": SEVERITY_ORDER},
+                labels={"anomaly_score": "Anomaly score", "severity": "Triage severity"},
+            )
+            score_fig.update_layout(
+                height=360, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
+            )
+            render_soc_chart(score_fig, width="stretch", theme="streamlit", key="anomaly_score_distribution")
+
+    timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
+    if timestamp_column:
+        times = pd.to_datetime(dataset.loc[results.index, timestamp_column], errors="coerce", utc=True)
+        activity = pd.DataFrame({"time": times, "severity": results["severity"], "prediction": results["prediction"]}).dropna(subset=["time"])
+        flagged_activity = activity.loc[activity["prediction"] == -1]
+        if not flagged_activity.empty:
+            flagged_activity = flagged_activity.set_index("time").groupby("severity").resample("1h").size().rename("Flagged events").reset_index()
+            fig = px.line(
+                flagged_activity, x="time", y="Flagged events", color="severity",
+                color_discrete_map=SEVERITY_COLORS, category_orders={"severity": SEVERITY_ORDER},
+                markers=True, labels={"time": "Dataset time", "severity": "Triage severity"},
+            )
+            fig.update_layout(
+                height=350, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
+            )
+            st.markdown("#### Flagged activity over time · uploaded file")
+            render_soc_chart(fig, width="stretch", theme="streamlit", key="flagged_activity_timeline")
+
+    source_column = find_traffic_column(dataset, SOURCE_IP_ALIASES)
+    if source_column:
+        source_counts = (
+            dataset.loc[results.index[results["prediction"] == -1], source_column]
+            .astype("string").fillna("Not provided").value_counts().head(12)
+            .rename_axis("Source IP").reset_index(name="Flagged records")
+        )
+        if not source_counts.empty:
+            fig = px.bar(
+                source_counts.sort_values("Flagged records"), x="Flagged records", y="Source IP",
+                orientation="h", color_discrete_sequence=[SEVERITY_COLORS["High"]],
+            )
+            fig.update_layout(
+                height=360, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5", showlegend=False,
+            )
+            st.markdown("#### Most frequent source IPs among flagged records")
+            render_soc_chart(fig, width="stretch", theme="streamlit", key="top_source_ips")
+
+    country_columns = [
+        column for column in (
+            find_traffic_column(dataset, SOURCE_COUNTRY_ALIASES),
+            find_traffic_column(dataset, DESTINATION_COUNTRY_ALIASES),
+        ) if column is not None
+    ]
+    if country_columns:
+        flagged_rows = dataset.loc[results.index[results["prediction"] == -1], country_columns]
+        endpoint_counts = [
+            flagged_rows[column].dropna().astype(str).value_counts()
+            for column in country_columns
+        ]
+        country_counts = (
+            pd.concat(endpoint_counts, axis=1).fillna(0).sum(axis=1).nlargest(12)
+            .rename_axis("Country").reset_index(name="Flagged records")
+        )
+        if not country_counts.empty:
+            fig = px.bar(
+                country_counts.sort_values("Flagged records"),
+                x="Flagged records", y="Country", orientation="h",
+                color_discrete_sequence=[SEVERITY_COLORS["Medium"]],
+            )
+            fig.update_layout(
+                height=max(280, 30 * len(country_counts)),
+                margin={"l": 8, "r": 8, "t": 8, "b": 8},
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                font_color="#D7E4F5", showlegend=False,
+            )
+            st.markdown("#### Source and destination countries · uploaded telemetry")
+            render_soc_chart(fig, width="stretch", theme="streamlit", key="country_activity_chart")
+
+
+def assign_severity(scores, flagged_mask):
+    """Rank flagged records into relative critical, high, medium, and low tiers."""
+    return assign_relative_severity(scores, flagged_mask)
+
+
+def store_supervised_evaluation(evaluation):
+    """Persist only the metrics and held-out predictions needed by the UI."""
+    predictions = evaluation["predictions"].copy()
+    predictions["severity"] = assign_severity(
+        predictions["attack_probability"],
+        predictions["predicted"] == 1,
+    )
+    st.session_state["supervised_evaluation"] = {
+        key: evaluation[key]
+        for key in (
+            "evaluation_method",
+            "split_strategy",
+            "label_column",
+            "training_records",
+            "validation_records",
+            "testing_records",
+            "selected_features",
+            "validation_metrics",
+            "metrics",
+        )
+    }
+    st.session_state["supervised_evaluation"]["predictions"] = predictions
+
+
+SCATTER_FEATURE_LABELS = {
+    "flow duration": "Flow duration",
+    "duration": "Flow duration",
+    "dur": "Flow duration",
+    "destination port": "Destination port",
+    "dst port": "Destination port",
+    "dstport": "Destination port",
+    "dport": "Destination port",
+    "protocol": "Protocol",
+    "total fwd packets": "Forward packets",
+    "tot fwd pkts": "Forward packets",
+    "spkts": "Forward packets",
+    "total backward packets": "Backward packets",
+    "total bwd packets": "Backward packets",
+    "tot bwd pkts": "Backward packets",
+    "dpkts": "Backward packets",
+    "total length of fwd packets": "Forward bytes",
+    "total length of bwd packets": "Backward bytes",
+    "total length of backward packets": "Backward bytes",
+    "sbytes": "Forward bytes",
+    "dbytes": "Backward bytes",
+    "flow bytes s": "Flow bytes per second",
+    "flow packets s": "Flow packets per second",
+    "rate": "Flow rate",
+    "flow iat mean": "Mean flow inter-arrival time",
+    "fwd iat mean": "Mean forward inter-arrival time",
+    "bwd iat mean": "Mean backward inter-arrival time",
+    "fwd packet length mean": "Mean forward packet length",
+    "bwd packet length mean": "Mean backward packet length",
+    "sload": "Forward bit rate",
+    "dload": "Backward bit rate",
+}
+
+
+def scatter_feature_label(column):
+    """Return a concise analyst-facing label for a traffic feature."""
+    normalized = normalize_column_name(column)
+    if normalized in SCATTER_FEATURE_LABELS:
+        return SCATTER_FEATURE_LABELS[normalized]
+    return normalized.replace("fwd", "forward").replace("bwd", "backward").title()
+
+
+def render_traffic_scatter(
+    feature_frame,
+    classifications,
+    candidate_features,
+    key_prefix,
+    title="Traffic Feature Scatter Plot",
+):
+    """Plot important traffic features with a small, readable numeric axis scale."""
+    available_features = [
+        column
+        for column in candidate_features
+        if column in feature_frame.columns
+    ]
+    recognized_features = [
+        column for column in available_features
+        if normalize_column_name(column) in SCATTER_FEATURE_LABELS
+    ]
+    if len(recognized_features) >= 2:
+        features = recognized_features
+    else:
+        metadata_terms = {"id", "index", "label", "class", "attack", "timestamp", "time", "ip", "address"}
+        features = [
+            column for column in available_features
+            if not metadata_terms.intersection(normalize_column_name(column).split())
+        ]
+        st.caption(
+            "This dataset has fewer than two recognized common traffic features; "
+            "the axis selectors use its remaining numeric traffic fields."
+        )
+    if len(features) < 2:
+        st.info("At least two usable numeric traffic features are needed for a scatter plot.")
+        return
+
+    st.markdown(f"#### {title}")
+    x_column, y_column = st.columns(2)
+    x_feature = x_column.selectbox(
+        "Horizontal axis",
+        options=features,
+        index=0,
+        key=f"{key_prefix}_scatter_x",
+    )
+    y_feature = y_column.selectbox(
+        "Vertical axis",
+        options=features,
+        index=1,
+        key=f"{key_prefix}_scatter_y",
+    )
+
+    labels = classifications.reindex(feature_frame.index)
+    selected_indices = []
+    max_points_per_class = 2500
+    available_categories = labels.dropna().unique().tolist()
+    category_order = [
+        category
+        for category in ("Critical", "High", "Medium", "Suspicious", "Normal")
+        if category in available_categories
+    ]
+    category_order.extend(
+        category for category in available_categories if category not in category_order
+    )
+    for category in category_order:
+        category_indices = labels.index[labels == category]
+        if len(category_indices) > max_points_per_class:
+            category_indices = labels.loc[category_indices].sample(
+                n=max_points_per_class,
+                random_state=42,
+            ).index
+        selected_indices.extend(category_indices.tolist())
+
+    plot_data = feature_frame.loc[
+        selected_indices,
+        [x_feature, y_feature],
+    ].copy()
+    for column in (x_feature, y_feature):
+        plot_data[column] = pd.to_numeric(plot_data[column], errors="coerce")
+    plot_data = plot_data.replace([np.inf, -np.inf], np.nan).dropna()
+    plot_data["Severity"] = labels.loc[plot_data.index]
+
+    if plot_data.empty:
+        st.info("No usable numeric values were available for this feature pair.")
+        return
+
+    color_map = {
+        **SEVERITY_COLORS,
+        "Suspicious": SEVERITY_COLORS["High"],
+    }
+    x_label = scatter_feature_label(x_feature)
+    y_label = scatter_feature_label(y_feature)
+    fig = px.scatter(
+        plot_data,
+        x=x_feature,
+        y=y_feature,
+        color="Severity",
+        color_discrete_map=color_map,
+        category_orders={"Severity": [*SEVERITY_ORDER, "Suspicious"]},
+        opacity=0.72,
+        hover_data={"Severity": True},
+        render_mode="webgl",
+        labels={x_feature: x_label, y_feature: y_label},
+    )
+    fig.update_traces(
+        marker={"size": 6, "line": {"width": 0}},
+        hovertemplate=(
+            "<b>%{fullData.name}</b><br>"
+            f"{x_label}: %{{x:,.4g}}<br>"
+            f"{y_label}: %{{y:,.4g}}<extra></extra>"
+        ),
+    )
+    fig.update_traces(marker={"size": 6, "line": {"width": 0}})
+    fig.update_layout(
+        height=420,
+        margin={"l": 12, "r": 12, "t": 14, "b": 12},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font_color="#D7E4F5",
+        legend_title_text="Triage severity",
+    )
+    fig.update_xaxes(
+        title_text=x_label,
+        nticks=5,
+        tickformat="~s",
+        automargin=True,
+        showgrid=True,
+        gridcolor="rgba(57, 213, 255, .10)",
+        zeroline=False,
+        tickfont={"color": "#AFC4DA"},
+        title_font={"color": "#DCEBFA"},
+    )
+    fig.update_yaxes(
+        title_text=y_label,
+        nticks=5,
+        tickformat="~s",
+        automargin=True,
+        showgrid=True,
+        gridcolor="rgba(57, 213, 255, .10)",
+        zeroline=False,
+        tickfont={"color": "#AFC4DA"},
+        title_font={"color": "#DCEBFA"},
+    )
+    render_soc_chart(
+        fig,
+        width="stretch",
+        theme="streamlit",
+        key=f"{key_prefix}_scatter_chart",
+        config={"displaylogo": False, "scrollZoom": True},
+    )
+    st.caption(
+        f"Showing {len(plot_data):,} records at most (up to {max_points_per_class:,} "
+        "per group) so large uploads remain responsive."
+    )
+
+
+def clean_attack_type(attack_type):
+    if attack_type is None or pd.isna(attack_type):
+        return None
+    value = str(attack_type).strip()
+    return value or None
+
+
+def build_soc_control_room_data(
+    dataset,
+    results,
+    suspicious_results,
+    severity_counts,
+    label_column,
+    accuracy_display,
+    prediction_rate,
+    model_name,
+):
+    """Pass a small, JSON-safe view of actual model results to the React UI."""
+    source_column = find_traffic_column(dataset, SOURCE_IP_ALIASES)
+    destination_column = find_traffic_column(dataset, DESTINATION_IP_ALIASES)
+    timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
+    attack_type_column = find_attack_type_column(dataset, label_column)
+    duration_column = find_traffic_column(
+        dataset, ("Flow Duration", "flow_duration", "duration", "dur")
+    )
+    forward_bytes_column = find_traffic_column(
+        dataset,
+        (
+            "Total Length of Fwd Packets",
+            "Fwd Packet Length Total",
+            "TotLen Fwd Pkts",
+            "sbytes",
+            "source bytes",
+        ),
+    )
+    backward_bytes_column = find_traffic_column(
+        dataset,
+        (
+            "Total Length of Bwd Packets",
+            "Bwd Packet Length Total",
+            "TotLen Bwd Pkts",
+            "dbytes",
+            "destination bytes",
+        ),
+    )
+    total_bytes_column = find_traffic_column(
+        dataset, ("total bytes", "total packet length", "total_length")
+    )
+    use_traffic_axes = duration_column is not None and (
+        total_bytes_column is not None
+        or forward_bytes_column is not None
+        or backward_bytes_column is not None
+    )
+    if use_traffic_axes:
+        scatter_x_label = "Flow duration (dataset units)"
+        scatter_y_label = "Total transferred bytes (B)"
+    else:
+        scatter_x_label = "Model anomaly score"
+        scatter_y_label = "Dataset-relative percentile"
+
+    events = []
+    queue_results = select_ranked_events_per_severity(
+        suspicious_results, per_severity=60
+    )
+    for record_index, detection in queue_results.iterrows():
+        record = dataset.loc[record_index]
+        score = pd.to_numeric(detection.get("anomaly_score"), errors="coerce")
+        percentile = pd.to_numeric(detection.get("anomaly_percentile"), errors="coerce")
+        if use_traffic_axes:
+            plot_x = pd.to_numeric(record[duration_column], errors="coerce")
+            if total_bytes_column is not None:
+                plot_y = pd.to_numeric(record[total_bytes_column], errors="coerce")
+            else:
+                forward_bytes = (
+                    pd.to_numeric(record[forward_bytes_column], errors="coerce")
+                    if forward_bytes_column is not None
+                    else 0.0
+                )
+                backward_bytes = (
+                    pd.to_numeric(record[backward_bytes_column], errors="coerce")
+                    if backward_bytes_column is not None
+                    else 0.0
+                )
+                plot_y = forward_bytes + backward_bytes
+            plot_x = float(plot_x) if pd.notna(plot_x) else None
+            plot_y = float(plot_y) if pd.notna(plot_y) else None
+        else:
+            plot_x = float(score) if pd.notna(score) else None
+            plot_y = float(percentile) if pd.notna(percentile) else None
+        raw_index = record_index.item() if isinstance(record_index, np.generic) else record_index
+        if not isinstance(raw_index, (str, int, float, bool)):
+            raw_index = str(raw_index)
+        events.append(
+            {
+                "id": raw_index,
+                "severity": str(detection.get("severity", "Low")),
+                "score": float(score) if pd.notna(score) else 0.0,
+                "percentile": float(percentile) if pd.notna(percentile) else 0.0,
+                "eventType": (
+                    display_record_value(record[attack_type_column])
+                    if attack_type_column is not None
+                    else "Unclassified anomaly"
+                ),
+                "sourceIp": (
+                    display_record_value(record[source_column])
+                    if source_column is not None
+                    else ""
+                ),
+                "destinationIp": (
+                    display_record_value(record[destination_column])
+                    if destination_column is not None
+                    else ""
+                ),
+                "timestamp": (
+                    display_record_value(record[timestamp_column])
+                    if timestamp_column is not None
+                    else ""
+                ),
+                "plotX": plot_x,
+                "plotY": plot_y,
+            }
+        )
+
+    score_values = pd.to_numeric(
+        suspicious_results["anomaly_score"].head(36), errors="coerce"
+    ).dropna()
+    snapshot_material = (
+        f"{len(dataset)}|{','.join(map(str, dataset.columns))}|"
+        + "|".join(f"{event['id']}:{event['score']:.8g}" for event in events)
+    )
+    snapshot_id = hashlib.sha256(snapshot_material.encode("utf-8")).hexdigest()[:20]
+    return {
+        "snapshotId": snapshot_id,
+        "totalRecords": int(len(results)),
+        "normalCount": int((results["prediction"] == 1).sum()),
+        "suspiciousCount": int((results["prediction"] == -1).sum()),
+        "severityCounts": {
+            name: int(severity_counts.get(name, 0))
+            for name in ("Critical", "High", "Medium", "Low")
+        },
+        "accuracy": str(accuracy_display),
+        "predictionRate": float(prediction_rate * 100),
+        "modelName": str(model_name),
+        "trendScores": [float(value) for value in score_values.tolist()],
+        "scatterXAxis": scatter_x_label,
+        "scatterYAxis": scatter_y_label,
+        "scatterLogScale": bool(use_traffic_axes),
+        "scatterPoints": [
+            event for event in events
+            if event["plotX"] is not None and event["plotY"] is not None
+        ],
+        "eventsTruncated": len(events) < int(len(suspicious_results)),
+        "events": events,
+    }
+
+
+def response_guidance(attack_type):
+    """Return cautious triage guidance for a dataset-provided attack label."""
+    attack_type = clean_attack_type(attack_type)
+    label = attack_type.lower() if attack_type else ""
+    if label in BENIGN_VALUES:
+        return (
+            "Possible false positive",
+            [
+                "Compare the alert with nearby flows and the benign reference distribution.",
+                "Check whether the service, scanner, or scheduled job is expected.",
+                "Do not block the source based on this alert alone; record why it is benign if confirmed.",
+            ],
+        )
+    if "ddos" in label or "dos" in label:
+        return (
+            "Denial-of-service triage",
+            [
+                "Confirm the affected service, traffic volume, and time window with network telemetry.",
+                "Coordinate with the network or hosting team on rate limits or upstream traffic scrubbing.",
+                "Preserve flow and packet evidence and monitor service health while controls are applied.",
+            ],
+        )
+    if any(term in label for term in ("brute", "ssh", "ftp", "password")):
+        return (
+            "Credential-abuse triage",
+            [
+                "Correlate the source, account, and timestamps with authentication logs.",
+                "If abuse is confirmed, reset affected credentials, enforce MFA, and apply login rate limits.",
+                "Review successful logins and sessions after the failed attempts for signs of compromise.",
+            ],
+        )
+    if any(term in label for term in ("scan", "recon")):
+        return (
+            "Reconnaissance triage",
+            [
+                "Check which hosts and ports were contacted and whether the source is an approved scanner.",
+                "Review firewall and service logs for follow-on access attempts.",
+                "Restrict exposed services through the approved firewall process if the activity is unauthorized.",
+            ],
+        )
+    if any(term in label for term in ("web", "sql", "xss", "injection")):
+        return (
+            "Web-attack triage",
+            [
+                "Preserve the request details and correlate them with application and WAF logs.",
+                "Check for successful changes, data access, or errors in the targeted application.",
+                "Patch the affected application and validate input handling if exploitation is confirmed.",
+            ],
+        )
+    if any(term in label for term in ("exploit", "shellcode", "worm", "backdoor", "infiltration")):
+        return (
+            "Exploit or compromise triage",
+            [
+                "Check the destination host and endpoint alerts for execution or persistence evidence.",
+                "If compromise is confirmed, isolate the affected asset under the incident-response process.",
+                "Patch the vulnerable service, preserve evidence, and rotate exposed credentials as needed.",
+            ],
+        )
+    return (
+        "General threat triage",
+        [
+            "Verify source, destination, protocol, port, and event time against firewall and endpoint logs.",
+            "Review related flows and alerts to establish whether the event is isolated or part of a pattern.",
+            "If malicious activity is confirmed, contain it using the organization's incident-response process and preserve evidence.",
+        ],
+    )
+
+
+def render_response_guidance(attack_type, severity=None):
+    attack_type = clean_attack_type(attack_type)
+    heading, actions = response_guidance(attack_type)
+    st.subheader("Response and remedies", icon=":material/build:")
+    severity_guidance = {
+        "Critical": (
+            "Critical priority: investigate immediately, correlate related alerts, "
+            "and use the incident-response process if malicious activity is confirmed."
+        ),
+        "High": (
+            "High priority: investigate promptly and check related flows and endpoint or firewall logs."
+        ),
+        "Medium": (
+            "Medium priority: review and monitor the record, then escalate if corroborating evidence appears."
+        ),
+        "Low": (
+            "Low priority: retain for context and review if related events or corroborating evidence appear."
+        ),
+    }
+    if severity in severity_guidance:
+        st.markdown(f"**Severity: {severity}** — {severity_guidance[severity]}")
+    if attack_type:
+        st.caption(
+            f"Suggested focus for dataset-provided label '{attack_type}'. "
+            "Confirm the activity before taking containment action."
+        )
+    else:
+        st.caption(
+            "No specific attack category is available; use these general triage steps."
+        )
+    st.markdown(f"**{heading}**")
+    for action in actions:
+        st.markdown(f"- {action}")
+    st.warning(
+        "A model alert is a lead for investigation, not proof of compromise. "
+        "Do not automatically block traffic or isolate a host from this score alone."
+    )
+
+
+def render_anomaly_investigation(df, results, benign_reference, label_column):
+    """Render details and response guidance for one flagged anomaly."""
+    suspicious = results.loc[results["prediction"] == -1].sort_values(
+        "anomaly_score",
+        ascending=False,
+    )
+    if suspicious.empty:
+        st.success("No suspicious records are available to investigate.")
+        return
+
+    if "severity" not in suspicious.columns:
+        suspicious = suspicious.copy()
+        suspicious["severity"] = assign_severity(
+            suspicious["anomaly_score"],
+            pd.Series(True, index=suspicious.index),
+        )
+
+    severity_filter = st.selectbox(
+        "Severity group",
+        options=["All", "Critical", "High", "Medium", "Low"],
+        key="investigation_severity_filter",
+    )
+    if severity_filter != "All":
+        suspicious = suspicious.loc[suspicious["severity"] == severity_filter]
+    if suspicious.empty:
+        st.info(f"No flagged records are currently in the {severity_filter} group.")
+        return
+
+    selected_index = st.selectbox(
+        "Select a flagged record",
+        options=suspicious.index.tolist(),
+        format_func=lambda index: (
+            f"Record {index} · anomaly score "
+            f"{suspicious.loc[index, 'anomaly_score']:.6f}"
+        ),
+        key="investigation_anomaly_record",
+    )
+    selected = suspicious.loc[selected_index]
+    record = df.loc[selected_index]
+
+    attack_type_column = find_attack_type_column(df, label_column)
+    attack_type = clean_attack_type(
+        record[attack_type_column]
+        if attack_type_column is not None
+        else None
+    )
+
+    st.markdown("### Selected Threat Candidate")
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Record", str(selected_index))
+    col2.metric("Anomaly score", f"{selected['anomaly_score']:.6f}")
+    col3.metric("Severity", selected["severity"])
+    col4.metric(
+        "Dataset attack type",
+        str(attack_type) if attack_type is not None else "Not provided",
+    )
+    st.caption(
+        f"Relative anomaly percentile: {selected['anomaly_percentile']:.2f}%. "
+        "This ranks unusualness within the uploaded data; it is not an attack probability."
+    )
+
+    st.markdown("### Network Traffic Details")
+    st.dataframe(
+        record.to_frame("Observed value").astype("string"),
+        alt="All uploaded traffic fields for the selected flagged record.",
+    )
+
+    deviations = pd.DataFrame()
+    known_patterns = []
+    if isinstance(benign_reference, pd.DataFrame) and not benign_reference.empty:
+        explanation = explain_record(record, benign_reference, top_n=10)
+        deviations = explanation["feature_deviations"]
+        known_patterns = explanation["known_patterns"]
+
+        st.markdown("### Evidence and Anomaly Signals")
+        if not deviations.empty:
+            st.caption(
+                "Features are compared with the benign reference distribution. "
+                "These deviations are not causal model explanations."
+            )
+            st.dataframe(
+                deviations,
+                alt="Selected record feature values compared with benign traffic statistics.",
+                hide_index=True,
+            )
+            st.bar_chart(
+                deviations.set_index("feature")["robust_deviation"],
+                color="#ef4444",
+                alt="Features with the largest robust deviation from benign reference traffic.",
+            )
+        else:
+            st.info("No usable numeric feature deviations were available.")
+
+        if explanation["known_patterns"]:
+            st.markdown("### Known Pattern Checks")
+            for warning in explanation["known_patterns"]:
+                st.warning(
+                    f"**{warning['pattern']}**\n\n"
+                    f"{warning['observation']}\n\n"
+                    f"**Review note:** {warning['recommendation']}"
+                )
+
+    why_flagged = build_anomaly_flag_reason(
+        selected,
+        deviations,
+        known_patterns,
+    )
+    render_investigation_documentation(
+        dataset=df,
+        record=record,
+        record_id=selected_index,
+        event_type=attack_type,
+        why_flagged=why_flagged,
+        case_key=f"anomaly_{selected_index}",
+    )
+    render_response_guidance(attack_type, selected["severity"])
+
+
+def render_supervised_investigation(df, evaluation):
+    """Render the highest-scoring held-out records with remediation guidance."""
+    predictions = evaluation["predictions"]
+    if "severity" not in predictions.columns:
+        predictions = predictions.copy()
+        predictions["severity"] = assign_severity(
+            predictions["attack_probability"],
+            predictions["predicted"] == 1,
+        )
+    flagged = predictions.loc[predictions["predicted"] == 1].sort_values(
+        "attack_probability",
+        ascending=False,
+    )
+    if flagged.empty:
+        st.success("No held-out records were predicted as suspicious.")
+        return
+
+    severity_filter = st.selectbox(
+        "Severity group",
+        options=["All", "Critical", "High", "Medium", "Low"],
+        key="investigation_supervised_severity_filter",
+    )
+    if severity_filter != "All":
+        flagged = flagged.loc[flagged["severity"] == severity_filter]
+    if flagged.empty:
+        st.info(f"No held-out records are currently in the {severity_filter} group.")
+        return
+
+    selected_index = st.selectbox(
+        "Select a flagged held-out record",
+        options=flagged.index.tolist(),
+        format_func=lambda index: (
+            f"Record {index} · model score "
+            f"{flagged.loc[index, 'attack_probability']:.4f}"
+        ),
+        key="investigation_supervised_record",
+    )
+    prediction = flagged.loc[selected_index]
+    record = df.loc[selected_index]
+    label_column = evaluation.get("label_column")
+    attack_type_column = find_attack_type_column(df, label_column)
+    attack_type = clean_attack_type(
+        record[attack_type_column]
+        if attack_type_column is not None
+        else None
+    )
+
+    st.markdown("### Selected Held-out Threat Candidate")
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Model prediction", prediction["status"])
+    col2.metric("Severity", prediction["severity"])
+    col3.metric(
+        "Dataset actual label",
+        "Attack" if int(prediction["actual"]) == 1 else "Normal",
+    )
+    col4.metric(
+        "Dataset attack type",
+        str(attack_type) if attack_type is not None else "Not provided",
+    )
+    st.caption(
+        f"Uncalibrated model attack score: {prediction['attack_probability']:.4f}. "
+        "Use it to rank records for review, not as a certainty estimate."
+    )
+
+    if int(prediction["actual"]) == 0:
+        st.warning(
+            "The held-out label is normal. This is a false positive in the evaluation; "
+            "review it as a candidate rather than a confirmed threat."
+        )
+    else:
+        st.error(
+            "The held-out label marks this record as an attack. Verify its context "
+            "before taking response action."
+        )
+
+    st.markdown("### Network Traffic Details")
+    st.dataframe(
+        record.to_frame("Observed value").astype("string"),
+        alt="All uploaded traffic fields for the selected held-out record.",
+    )
+    actual_label = "Attack" if int(prediction["actual"]) == 1 else "Normal"
+    why_flagged = (
+        "The supervised classifier predicted this held-out record as suspicious. "
+        f"Uncalibrated model score: {prediction['attack_probability']:.4f}. "
+        f"Ground-truth held-out label: {actual_label}. "
+        "The score ranks records for review; it is not a probability or proof of compromise."
+    )
+    render_investigation_documentation(
+        dataset=df,
+        record=record,
+        record_id=selected_index,
+        event_type=attack_type,
+        why_flagged=why_flagged,
+        case_key=f"supervised_{selected_index}",
+    )
+    render_response_guidance(attack_type, prediction["severity"])
+
+
+# =====================================================
+# SESSION STATE
+# =====================================================
+
+def clear_detection_state():
+    keys = [
+        "uploaded_dataset",
+        "dataset_missing_value_count",
+        "feature_cache_fingerprint",
+        "cached_selected_features",
+        "cached_feature_report",
+        "label_cache_fingerprint",
+        "cached_label_column",
+        "cached_supervised_labels",
+        "cached_supervised_unavailable_reason",
+        "cached_benign_mask",
+        "cached_reference_positions",
+        "reference_cache_fingerprint",
+        "cached_reference_count",
+        "detection_results",
+        "detection_features",
+        "benign_reference",
+        "original_dataset",
+        "detection_info",
+        "dataset_fingerprint",
+        "selected_threat_record",
+        "supervised_evaluation",
+        "torch_evaluation",
+        "torch_detection_model",
+        "torch_training_history",
+        "torch_detection_info",
+        "torch_feature_error_summary",
+        "torch_reconstruction_error_distribution",
+        "analysis_mode",
+        "investigation_anomaly_record",
+        "investigation_supervised_record",
+        "investigation_severity_filter",
+        "investigation_supervised_severity_filter",
+        "dashboard_severity_filter",
+        "heldout_accuracy_error",
+        "investigation_observations",
+        "soc_new_alerts_pending",
+        "soc_alert_popup",
+        "threat_report_csv",
+    ]
+
+    for key in keys:
+        st.session_state.pop(key, None)
+
+
+def cached_label_analysis(df, fingerprint):
+    if st.session_state.get("label_cache_fingerprint") == fingerprint:
+        return (
+            st.session_state.get("cached_label_column"),
+            st.session_state.get("cached_supervised_labels"),
+            st.session_state.get("cached_supervised_unavailable_reason"),
+        )
+
+    label_column = detect_label_column(df)
+    supervised_labels = None
+    unavailable_reason = None
+    if label_column is not None:
+        supervised_labels = normalize_dataset_labels(df, label_column)
+        if supervised_labels is None:
+            unavailable_reason = (
+                f"Label column '{label_column}' contains values that this project "
+                "does not map safely to normal and attack."
+            )
+            unmapped_counts = get_unmapped_label_counts(df[label_column])
+            if not unmapped_counts.empty:
+                examples = []
+                for value, count in unmapped_counts.head(8).items():
+                    display_value = str(value)
+                    if len(display_value) > 80:
+                        display_value = display_value[:77] + "..."
+                    examples.append(f"{display_value!r}: {int(count):,}")
+                remaining_values = len(unmapped_counts) - len(examples)
+                value_summary = "; ".join(examples)
+                if remaining_values:
+                    value_summary += f"; plus {remaining_values:,} other values"
+                unavailable_reason += f" Unmapped label values and counts: {value_summary}."
+        elif supervised_labels.nunique() != 2:
+            unavailable_reason = (
+                f"Label column '{label_column}' must include both normal and attack "
+                "records for supervised evaluation."
+            )
+
+    st.session_state["label_cache_fingerprint"] = fingerprint
+    st.session_state["cached_label_column"] = label_column
+    st.session_state["cached_supervised_labels"] = supervised_labels
+    st.session_state["cached_supervised_unavailable_reason"] = unavailable_reason
+    return label_column, supervised_labels, unavailable_reason
+
+
+def cached_feature_selection(df, fingerprint):
+    if st.session_state.get("feature_cache_fingerprint") == fingerprint:
+        return (
+            st.session_state["cached_selected_features"],
+            st.session_state["cached_feature_report"],
+        )
+
+    with st.status("Selecting numeric traffic features…", expanded=False) as feature_status:
+        features, report = select_features(df)
+        st.session_state["cached_selected_features"] = features
+        st.session_state["cached_feature_report"] = report
+        st.session_state["feature_cache_fingerprint"] = fingerprint
+        feature_status.update(
+            label=f"Feature selection complete · {len(report['selected_features']):,} numeric features",
+            state="complete",
+            expanded=False,
+        )
+    return features, report
+
+
+def render_supervised_evaluation(df, label_column):
+    """Run and display a grouped held-out evaluation for labelled data."""
+    st.divider()
+    st.subheader("Supervised model evaluation", icon=":material/science:")
+    st.caption(
+        "The labelled dataset is divided into training, validation, and "
+        "held-out test partitions. Exact duplicate traffic-feature rows are "
+        "kept together; labels and identifiers are excluded from grouping."
+    )
+
+    if st.button("Run supervised evaluation", key="run_supervised_evaluation", icon=":material/rocket_launch:"):
+        try:
+            with st.spinner(
+                "Training the classifier and evaluating the held-out partition..."
+            ):
+                result = evaluate_supervised_model(df, random_state=42)
+            if result.get("available"):
+                store_supervised_evaluation(result)
+            else:
+                st.session_state.pop("supervised_evaluation", None)
+                st.warning(result.get("reason", "Evaluation is unavailable."))
+        except Exception as error:
+            st.session_state.pop("supervised_evaluation", None)
+            st.error(f"Supervised evaluation failed: {error}")
+
+    result = st.session_state.get("supervised_evaluation")
+    if not result:
+        st.info("Run the evaluation to see validation and held-out test results.")
+        return
+
+    st.success(
+        f"Evaluation completed using label column '{label_column}'. "
+        "The metrics below describe this upload's held-out test partition."
+    )
+
+    st.markdown("#### Held-out Test Performance")
+    metrics = result["metrics"]
+    metric_columns = st.columns(5)
+    for column, title, key in zip(
+        metric_columns,
+        (
+            "Accuracy Rate",
+            "Prediction Rate",
+            "Precision",
+            "Recall",
+            "F1 score",
+        ),
+        (
+            "accuracy",
+            "prediction_rate",
+            "precision",
+            "recall",
+            "f1_score",
+        ),
+    ):
+        column.metric(title, f"{metrics[key] * 100:.2f}%")
+
+    validation = result["validation_metrics"]
+    st.caption(
+        f"Validation accuracy: {validation['accuracy'] * 100:.2f}% · "
+        f"Validation F1: {validation['f1_score'] * 100:.2f}% · "
+        f"False positive rate: {metrics['false_positive_rate'] * 100:.2f}%"
+    )
+
+    split_columns = st.columns(4)
+    split_columns[0].metric("Training records", f"{result['training_records']:,}")
+    split_columns[1].metric("Validation records", f"{result['validation_records']:,}")
+    split_columns[2].metric("Held-out test records", f"{result['testing_records']:,}")
+    split_columns[3].metric("Selected features", len(result["selected_features"]))
+
+    st.caption(
+        f"Model: {result['evaluation_method']} · "
+        f"Split: {result['split_strategy']}"
+    )
+
+    confusion = metrics["confusion_matrix"]
+    confusion_frame = pd.DataFrame(
+        [
+            [confusion["true_negative"], confusion["false_positive"]],
+            [confusion["false_negative"], confusion["true_positive"]],
+        ],
+        index=pd.Index(["Normal", "Attack"], name="Actual"),
+        columns=pd.Index(["Normal", "Attack"], name="Predicted"),
+    )
+    st.markdown("#### Held-out Test Confusion Matrix")
+    st.dataframe(
+        confusion_frame,
+        alt="Confusion matrix for normal and attack records in the held-out test partition.",
+    )
+
+    predictions = result["predictions"].copy()
+    if "severity" not in predictions.columns:
+        predictions["severity"] = assign_severity(
+            predictions["attack_probability"],
+            predictions["predicted"] == 1,
+        )
+    report = df.loc[predictions.index].copy()
+    if "attack_probability" in predictions.columns:
+        predictions = predictions.rename(
+            columns={"attack_probability": "model_attack_score_uncalibrated"}
+        )
+    for column in predictions.columns:
+        output_column = column
+        if output_column in report.columns:
+            output_column = f"evaluation_{output_column}"
+        report[output_column] = predictions[column]
+
+    st.markdown("#### :material/flag: Highest-risk held-out threats")
+    suspicious_indices = predictions.loc[
+        predictions["predicted"] == 1
+    ].sort_values(
+        "model_attack_score_uncalibrated",
+        ascending=False,
+    ).index
+
+    if len(suspicious_indices):
+        st.caption(
+            "These held-out records were predicted as suspicious and are ranked "
+            "by model attack score. Original traffic fields and actual labels "
+            "are included for investigation. The score is not calibrated."
+        )
+        st.dataframe(
+            report.loc[suspicious_indices].head(100),
+            alt="Highest-scoring held-out traffic records predicted as suspicious, including traffic fields and actual labels.",
+            height=400,
+        )
+    else:
+        st.success("No held-out traffic records were predicted as suspicious.")
+
+    st.markdown("#### Attack Types Among Flagged Test Records")
+    render_attack_type_distribution(
+        df,
+        suspicious_indices,
+        label_column,
+    )
+
+    test_plot_features = df.loc[
+        predictions.index,
+        result["selected_features"],
+    ]
+    render_traffic_scatter(
+        test_plot_features,
+        predictions["severity"],
+        result["selected_features"],
+        key_prefix="supervised",
+        title="Held-out Traffic Feature Scatter Plot",
+    )
+
+    st.markdown("#### Held-out Test Predictions")
+    st.caption(
+        "Predictions are shown only for held-out test rows. "
+        "The model attack score is not a calibrated probability."
+    )
+    st.dataframe(
+        report.head(1000),
+        alt="First 1,000 held-out traffic records with their actual labels and model predictions.",
+        height=400,
+    )
+
+    csv_data = report.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        label="Download Held-out Evaluation Report",
+        data=csv_data,
+        file_name="held_out_evaluation_report.csv",
+        mime="text/csv",
+        key="download_supervised_evaluation",
+    )
+
+    st.info(
+        "These results measure performance on one grouped split of the uploaded "
+        "dataset. They do not guarantee the same performance on another dataset "
+        "or in live network traffic."
+    )
+
+
+def render_torch_evaluation(df, label_column):
+    """Display a validation-tuned PyTorch autoencoder evaluation."""
+    st.divider()
+    st.subheader("PyTorch deep autoencoder evaluation", icon=":material/psychology:")
+    st.caption(
+        "The autoencoder learns from benign training traffic. Validation labels "
+        "select the alert threshold, and the grouped held-out test partition is "
+        "used only for final metrics."
+    )
+    control_columns = st.columns(2)
+    max_epochs = control_columns[0].slider(
+        "Maximum training epochs",
+        min_value=5,
+        max_value=100,
+        value=30,
+        step=5,
+        key="torch_eval_max_epochs",
+    )
+    max_validation_fpr = control_columns[1].slider(
+        "Validation false-positive-rate budget",
+        min_value=1,
+        max_value=20,
+        value=5,
+        step=1,
+        format="%d%%",
+        key="torch_eval_max_validation_fpr",
+        help="The cutoff maximizes validation recall while staying within this FPR budget.",
+    )
+    if st.button(
+        "Train and evaluate PyTorch autoencoder",
+        key="run_torch_autoencoder_evaluation",
+        width="stretch",
+    ):
+        try:
+            with st.spinner("Training on benign traffic and evaluating the held-out partition..."):
+                evaluation = evaluate_torch_autoencoder(
+                    df,
+                    random_state=42,
+                    max_epochs=max_epochs,
+                    patience=8,
+                    max_validation_fpr=max_validation_fpr / 100.0,
+                    device="cpu",
+                )
+            if evaluation.get("available"):
+                predictions = evaluation["predictions"].copy()
+                predictions["severity"] = assign_severity(
+                    predictions["anomaly_score"],
+                    predictions["predicted"] == 1,
+                )
+                evaluation["predictions"] = predictions
+                st.session_state["torch_evaluation"] = evaluation
+                st.session_state.pop("heldout_accuracy_error", None)
+            else:
+                st.session_state.pop("torch_evaluation", None)
+                st.warning(evaluation.get("reason", "PyTorch evaluation is unavailable."))
+        except Exception as error:
+            st.session_state.pop("torch_evaluation", None)
+            st.error(f"PyTorch evaluation failed: {error}")
+
+    result = st.session_state.get("torch_evaluation")
+    if not result:
+        st.info("Train the autoencoder to see validation and held-out test results.")
+        return
+
+    st.success(
+        f"Evaluation completed using label column '{label_column}'. "
+        "Displayed test metrics use the untouched grouped test partition."
+    )
+    metrics = result["metrics"]
+    with st.container(horizontal=True):
+        st.metric("Held-out accuracy", f"{metrics['accuracy'] * 100:.2f}%")
+        st.metric("Balanced accuracy", f"{metrics['balanced_accuracy'] * 100:.2f}%")
+        st.metric("Precision", f"{metrics['precision'] * 100:.2f}%")
+        st.metric("Recall", f"{metrics['recall'] * 100:.2f}%")
+        st.metric("F1 score", f"{metrics['f1_score'] * 100:.2f}%")
+
+    validation = result["validation_metrics"]
+    st.caption(
+        f"Validation F1: {validation['f1_score'] * 100:.2f}% · "
+        f"Validation FPR budget: {result['max_validation_fpr'] * 100:.1f}% · "
+        f"Validation FPR: {validation['false_positive_rate'] * 100:.2f}% · "
+        f"Held-out false-positive rate: {metrics['false_positive_rate'] * 100:.2f}% · "
+        f"ROC-AUC: {metrics['roc_auc'] * 100:.2f}% · "
+        f"PR-AUC: {metrics['pr_auc'] * 100:.2f}% · "
+        f"Threshold: {result['threshold']:.6f}"
+    )
+    split_columns = st.columns(4)
+    split_columns[0].metric("Training rows", f"{result['training_records']:,}")
+    split_columns[1].metric("Benign training rows", f"{result['benign_training_records']:,}")
+    split_columns[2].metric("Validation rows", f"{result['validation_records']:,}")
+    split_columns[3].metric("Held-out test rows", f"{result['testing_records']:,}")
+    st.caption(
+        f"Split: {result['split_strategy']} · "
+        f"Training time: {metrics['training_time_seconds']:.2f}s · "
+        f"Held-out inference: {metrics['inference_ms_per_record']:.3f}ms/record"
+    )
+
+    history = pd.DataFrame(result["training_history"])
+    history.index.name = "epoch"
+    history = history.reset_index()
+    st.markdown("#### Training and validation loss")
+    st.line_chart(
+        history,
+        x="epoch",
+        y=["train_loss", "validation_loss"],
+        alt="Training and benign-validation reconstruction loss by epoch",
+    )
+
+    confusion = metrics["confusion_matrix"]
+    confusion_frame = pd.DataFrame(
+        [
+            [confusion["true_negative"], confusion["false_positive"]],
+            [confusion["false_negative"], confusion["true_positive"]],
+        ],
+        index=pd.Index(["Normal", "Attack"], name="Actual"),
+        columns=pd.Index(["Normal", "Attack"], name="Predicted"),
+    )
+    st.markdown("#### Held-out test confusion matrix")
+    st.dataframe(
+        confusion_frame,
+        alt="Held-out true and false predictions for normal and attack traffic.",
+    )
+
+    predictions = result["predictions"].copy()
+    report = df.loc[predictions.index].copy()
+    for column in predictions.columns:
+        output_column = column if column not in report.columns else f"evaluation_{column}"
+        report[output_column] = predictions[column]
+
+    st.markdown("#### Highest-risk held-out records")
+    suspicious_indices = predictions.loc[
+        predictions["predicted"] == 1
+    ].sort_values("anomaly_score", ascending=False).index
+    if len(suspicious_indices):
+        st.caption(
+            "These held-out records have the largest reconstruction errors. "
+            "The error is a ranking score, not an attack probability."
+        )
+        st.dataframe(
+            report.loc[suspicious_indices].head(100),
+            alt="Highest-error held-out traffic records predicted as suspicious.",
+            height=400,
+        )
+    else:
+        st.success("No held-out traffic records crossed the validation-selected threshold.")
+
+    st.markdown("#### Dataset-provided attack labels among flagged test rows")
+    render_attack_type_distribution(df, suspicious_indices, label_column)
+    test_plot_features = df.loc[predictions.index, result["selected_features"]]
+    render_traffic_scatter(
+        test_plot_features,
+        predictions["severity"],
+        result["selected_features"],
+        key_prefix="torch_eval",
+        title="Held-out traffic scatter plot by severity",
+    )
+
+    if len(suspicious_indices):
+        from src.torch_autoencoder import reconstruction_errors
+
+        top_indices = suspicious_indices[:250]
+        top_features = prepare_features(
+            df.loc[top_indices],
+            result["selected_features"],
+            result["medians"],
+        )
+        feature_errors = reconstruction_errors(result["model"], top_features)
+        feature_summary = (
+            feature_errors.mean()
+            .nlargest(12)
+            .sort_values(ascending=True)
+            .rename("mean squared reconstruction error")
+        )
+        st.markdown("#### Features contributing most to held-out reconstruction error")
+        st.bar_chart(
+            feature_summary,
+            color="#ef4444",
+            horizontal=True,
+            alt="Mean per-feature reconstruction error for the highest-risk held-out records.",
+        )
+
+    st.markdown("#### Held-out evaluation report")
+    st.dataframe(
+        report.head(1000),
+        alt="Up to 1,000 held-out traffic records with actual labels and autoencoder predictions.",
+        height=400,
+    )
+    st.download_button(
+        "Download PyTorch held-out evaluation report",
+        data=report.to_csv(index=False).encode("utf-8"),
+        file_name="pytorch_autoencoder_held_out_report.csv",
+        mime="text/csv",
+        key="download_torch_evaluation",
+    )
+    st.info(
+        "These results describe one grouped split of this labelled dataset. "
+        "They do not guarantee performance on a different dataset or on live traffic."
+    )
+
+
+def render_torch_investigation(df, evaluation):
+    """Investigate a validation-tuned autoencoder alert from held-out rows."""
+    predictions = evaluation["predictions"]
+    flagged = predictions.loc[predictions["predicted"] == 1].sort_values(
+        "anomaly_score", ascending=False
+    )
+    if flagged.empty:
+        st.success("No held-out records crossed the validation-selected threshold.")
+        return
+
+    severity_filter = st.selectbox(
+        "Severity group",
+        options=["All", "Critical", "High", "Medium", "Low"],
+        key="investigation_torch_severity_filter",
+    )
+    if severity_filter != "All":
+        flagged = flagged.loc[flagged["severity"] == severity_filter]
+    if flagged.empty:
+        st.info(f"No held-out autoencoder alerts are in the {severity_filter} group.")
+        return
+
+    selected_index = st.selectbox(
+        "Select a flagged held-out record",
+        options=flagged.index.tolist(),
+        format_func=lambda index: (
+            f"Record {index} · reconstruction error "
+            f"{flagged.loc[index, 'anomaly_score']:.6f}"
+        ),
+        key="investigation_torch_record",
+    )
+    prediction = flagged.loc[selected_index]
+    record = df.loc[selected_index]
+    attack_type_column = find_attack_type_column(df, evaluation.get("label_column"))
+    attack_type = clean_attack_type(
+        record[attack_type_column] if attack_type_column is not None else None
+    )
+
+    st.markdown("### Selected PyTorch threat candidate")
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Model prediction", prediction["status"])
+    col2.metric("Severity", prediction["severity"])
+    col3.metric("Dataset actual label", "Attack" if int(prediction["actual"]) else "Normal")
+    col4.metric("Dataset attack type", str(attack_type) if attack_type is not None else "Not provided")
+    st.caption(
+        f"Mean scaled squared reconstruction error: {prediction['anomaly_score']:.6f} · "
+        f"Validation-selected threshold: {evaluation['threshold']:.6f}. "
+        "This score is not an attack probability."
+    )
+    st.dataframe(
+        record.to_frame("Observed value").astype("string"),
+        alt="All uploaded fields for the selected held-out autoencoder alert.",
+    )
+    actual_label = "Attack" if int(prediction["actual"]) else "Normal"
+    why_flagged = (
+        "The PyTorch deep autoencoder reconstructed this held-out record with "
+        f"a mean scaled squared error of {prediction['anomaly_score']:.6f}, "
+        f"at or above the validation-selected threshold {evaluation['threshold']:.6f}. "
+        f"The held-out ground-truth label is {actual_label}. This is a review lead, "
+        "not proof of compromise."
+    )
+    render_investigation_documentation(
+        dataset=df,
+        record=record,
+        record_id=selected_index,
+        event_type=attack_type,
+        why_flagged=why_flagged,
+        case_key=f"torch_{selected_index}",
+    )
+    render_response_guidance(attack_type, prediction["severity"])
+
+
+# HEADER
+# =====================================================
+
+st.html("""
+<section class="soc-hero" aria-label="AI Threat Hunting Platform">
+  <div class="soc-hero-row">
+    <div class="soc-hero-mark" aria-hidden="true">SH</div>
+    <div class="soc-hero-copy">
+      <div class="soc-eyebrow">Security operations · Network defense</div>
+      <h1>AI Threat Hunting Platform</h1>
+      <div class="soc-hero-subtitle">Network detection and response workspace</div>
+    </div>
+    <div class="soc-mode-chip"><span class="soc-mode-icon" aria-hidden="true"></span> DATASET ANALYSIS · NOT LIVE</div>
+  </div>
+  <div class="soc-hero-note">Inspect uploaded traffic, prioritize suspicious events, and document investigation actions.</div>
+</section>
+""")
+
+st.sidebar.title("SOC Navigation")
+if "_soc_next_app_page" in st.session_state:
+    st.session_state["app_page"] = st.session_state.pop("_soc_next_app_page")
+
+current_page = st.sidebar.radio(
+    "Page",
+    options=[
+        "Threat Dashboard",
+        "Investigate Threats & Remedies",
+    ],
+    key="app_page",
+)
+compact_nav = st.sidebar.toggle("Compact sidebar", value=False, key="compact_nav")
+show_acknowledged_alerts = st.sidebar.toggle(
+    "Show acknowledged alerts", value=True, key="show_acknowledged_alerts"
+)
+st.sidebar.markdown("#### Dashboard sections")
+st.sidebar.markdown(
+    """
+    <nav aria-label="Dashboard sections" class="soc-nav">
+      <a href="#soc-overview">Overview</a>
+      <a href="#soc-global-map">Global Threat Map</a>
+      <a href="#soc-live-monitoring">Live Threat Monitoring*</a>
+      <a href="#soc-anomaly-detection">AI Anomaly Detection</a>
+      <a href="#soc-pytorch">PyTorch Model Training</a>
+      <a href="#soc-investigation">Threat Investigation</a>
+      <a href="#soc-traffic-analysis">Network Traffic Analysis</a>
+      <a href="#soc-model-performance">Model Performance</a>
+      <a href="#soc-reports">Reports &amp; Export</a>
+      <a href="#soc-settings">Settings</a>
+    </nav>
+    <small>*Uploaded dataset alerts; not live telemetry.</small>
+    """,
+    unsafe_allow_html=True,
+)
+if compact_nav:
+    st.markdown(
+        """<style>
+        [data-testid="stSidebar"] { width: 245px !important; min-width: 245px !important; }
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { font-size: .9rem; }
+        .soc-nav a { padding: 5px 8px !important; }
+        </style>""",
+        unsafe_allow_html=True,
+    )
+st.markdown(
+    """<style>
+    .soc-nav { display: grid; gap: 3px; margin: 8px 0 10px; }
+    .soc-nav a { color: #C7D8EF; text-decoration: none; padding: 7px 9px;
+      border-radius: 8px; border: 1px solid transparent; }
+    .soc-nav a:hover, .soc-nav a:focus-visible { color: #EAF7FF;
+      background: rgba(56, 189, 248, .09); border-color: rgba(56, 189, 248, .22); }
+    .soc-nav + small { color: #91A4BE; }
+    </style>""",
+    unsafe_allow_html=True,
+)
+
+st.divider()
+
+
+# =====================================================
+# DATASET UPLOAD
+# =====================================================
+
+st.subheader("Upload network traffic dataset", icon=":material/upload_file:")
+
+uploaded_file = st.file_uploader(
+    "Choose a CSV file",
+    type=["csv"]
+)
+
+
+if uploaded_file is None:
+
+    clear_detection_state()
+
+    if current_page == "Investigate Threats & Remedies":
+        st.title("Threat investigation & remedies", icon=":material/manage_search:")
+        st.info(
+            "Upload a CSV and run an analysis from the Threat Dashboard first. "
+            "Flagged records and response guidance will appear here."
+        )
+    else:
+        st.info("Upload a CSV dataset to begin threat detection.")
+        render_dashboard_placeholder()
+
+    st.stop()
+
+
+# =====================================================
+# LOAD DATASET
+# =====================================================
+
+try:
+
+    upload_id = getattr(uploaded_file, "file_id", None)
+    if upload_id is None:
+        upload_id = "|".join((
+            str(uploaded_file.name),
+            str(getattr(uploaded_file, "size", "unknown")),
+            str(getattr(uploaded_file, "last_modified", "unknown")),
+        ))
+    fingerprint = str(upload_id)
+
+    if (
+        st.session_state.get("dataset_fingerprint") != fingerprint
+        or "uploaded_dataset" not in st.session_state
+    ):
+        clear_detection_state()
+        st.session_state["dataset_fingerprint"] = fingerprint
+        with st.status("Reading the uploaded CSV…", expanded=False) as load_status:
+            uploaded_file.seek(0)
+            df = load_csv(uploaded_file)
+            missing_value_count = int(df.isna().sum().sum())
+            st.session_state["uploaded_dataset"] = df
+            st.session_state["dataset_missing_value_count"] = missing_value_count
+            load_status.update(
+                label=f"CSV loaded · {len(df):,} records · {len(df.columns):,} columns",
+                state="complete",
+                expanded=False,
+            )
+    else:
+        df = st.session_state["uploaded_dataset"]
+
+    st.success("Dataset uploaded successfully!")
+    st.caption(
+        f"{uploaded_file.name} · {getattr(uploaded_file, 'size', 0) / (1024 * 1024):.1f} MiB · parsed once for this upload"
+    )
+
+except Exception as error:
+
+    clear_detection_state()
+
+    st.error(f"Unable to load dataset: {error}")
+
+    st.stop()
+
+
+if current_page == "Investigate Threats & Remedies":
+    st.markdown('<div id="soc-investigation"></div>', unsafe_allow_html=True)
+    st.title("Threat investigation & remedies", icon=":material/manage_search:")
+    evaluation = st.session_state.get("supervised_evaluation")
+    torch_evaluation = st.session_state.get("torch_evaluation")
+    active_mode = st.session_state.get("analysis_mode")
+
+    if active_mode == "PyTorch autoencoder held-out evaluation":
+        if torch_evaluation:
+            render_torch_investigation(df, torch_evaluation)
+        else:
+            st.info("Run the PyTorch held-out evaluation from the Threat Dashboard first.")
+
+    elif evaluation and (
+        active_mode == "Supervised held-out evaluation"
+        or "detection_results" not in st.session_state
+    ):
+        render_supervised_investigation(df, evaluation)
+
+    elif "detection_results" in st.session_state:
+        render_anomaly_investigation(
+            df,
+            st.session_state["detection_results"],
+            st.session_state.get("benign_reference"),
+            (st.session_state.get("detection_info") or {}).get("label_column"),
+        )
+
+    else:
+        st.info(
+            "Run supervised evaluation or anomaly detection from the Threat Dashboard. "
+            "The resulting records will be available here for investigation."
+        )
+    st.stop()
+
+
+# =====================================================
+# DATASET OVERVIEW
+# =====================================================
+
+st.subheader("Dataset overview", icon=":material/dataset:")
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric("Total Records", f"{len(df):,}")
+col2.metric("Total Columns", len(df.columns))
+
+col3.metric(
+    "Missing Values",
+    f"{st.session_state['dataset_missing_value_count']:,}"
+)
+
+with st.expander("Preview Uploaded Dataset"):
+
+    st.dataframe(
+        df.head(10),
+        width="stretch"
+    )
+
+
+# =====================================================
+# SUPERVISED EVALUATION ROUTE
+# =====================================================
+
+label_column, supervised_labels, supervised_unavailable_reason = cached_label_analysis(
+    df,
+    fingerprint,
+)
+
+if supervised_labels is not None and supervised_labels.nunique() == 2:
+    analysis_mode = st.radio(
+        "Choose how to analyse this labelled dataset",
+        options=[
+            "Supervised held-out evaluation",
+            "PyTorch autoencoder held-out evaluation",
+            "Unsupervised anomaly detection",
+        ],
+        horizontal=True,
+        index=2,
+        key="analysis_mode",
+    )
+
+    if analysis_mode == "Supervised held-out evaluation":
+        render_supervised_evaluation(df, label_column)
+        st.stop()
+
+    if analysis_mode == "PyTorch autoencoder held-out evaluation":
+        render_torch_evaluation(df, label_column)
+        st.stop()
+
+elif supervised_unavailable_reason:
+    st.warning(
+        f"Supervised evaluation is unavailable: {supervised_unavailable_reason} "
+        "Continuing with the existing unsupervised anomaly detection path."
+    )
+
+
+# =====================================================
+# AUTOMATIC FEATURE SELECTION
+# =====================================================
+
+try:
+    features, feature_report = cached_feature_selection(df, fingerprint)
+
+except Exception as error:
+
+    st.error(f"Feature selection failed: {error}")
+
+    st.stop()
+
+
+st.divider()
+
+st.subheader("Automatic feature selection", icon=":material/tune:")
+
+st.caption(
+    "The system automatically identifies suitable numerical "
+    "features and excludes identifiers and target-related columns."
+)
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric(
+    "Selected Features",
+    len(feature_report["selected_features"])
+)
+
+col2.metric(
+    "Excluded Features",
+    len(feature_report["excluded_features"])
+)
+
+col3.metric(
+    "Total Columns",
+    feature_report["total_columns"]
+)
+
+with st.expander("View Selected Features"):
+
+    st.dataframe(
+        pd.DataFrame({
+            "Feature Name": feature_report["selected_features"]
+        }),
+        width="stretch",
+        hide_index=True
+    )
+
+with st.expander("View Excluded Features"):
+
+    if feature_report["excluded_features"]:
+
+        excluded_df = pd.DataFrame([
+            {
+                "Feature": column,
+                "Reason": reason
+            }
+            for column, reason
+            in feature_report["excluded_features"].items()
+        ])
+
+        st.dataframe(
+            excluded_df,
+            width="stretch",
+            hide_index=True
+        )
+
+    else:
+
+        st.info("No features were excluded.")
+
+
+# =====================================================
+# AUTOMATIC REFERENCE DATA SELECTION
+# =====================================================
+
+benign_mask = st.session_state.get("cached_benign_mask")
+if st.session_state.get("reference_cache_fingerprint") != fingerprint:
+    benign_mask = identify_benign_records(df, label_column)
+    if benign_mask is not None and int(benign_mask.sum()) >= 2:
+        reference_positions = np.flatnonzero(benign_mask.to_numpy())
+        reference_mode = "Benign-labelled reference"
+        reference_note = (
+            f"Detected label column: {label_column}. Benign-labelled rows are used as the model reference."
+        )
+    else:
+        benign_mask = None
+        reference_positions = np.arange(len(features), dtype=np.int64)
+        reference_mode = "Unsupervised reference"
+        if label_column is None:
+            reference_note = (
+                "No recognised label column was found. All uploaded records are available as an unsupervised reference; they are not confirmed benign."
+            )
+        else:
+            reference_note = (
+                f"Label column '{label_column}' was found, but fewer than two recognised benign records were available. Using all records as an unsupervised reference."
+            )
+    st.session_state["cached_benign_mask"] = benign_mask
+    st.session_state["cached_reference_positions"] = reference_positions
+    st.session_state["cached_reference_count"] = len(reference_positions)
+    st.session_state["reference_cache_fingerprint"] = fingerprint
+else:
+    reference_positions = st.session_state["cached_reference_positions"]
+    if benign_mask is not None:
+        reference_mode = "Benign-labelled reference"
+        reference_note = f"Detected label column: {label_column}. Benign-labelled rows are used as the model reference."
+    else:
+        reference_mode = "Unsupervised reference"
+        reference_note = (
+            "No recognised label column was found. All uploaded records are available as an unsupervised reference; they are not confirmed benign."
+            if label_column is None
+            else f"Label column '{label_column}' was found, but fewer than two recognised benign records were available. Using all records as an unsupervised reference."
+        )
+
+reference_count = int(st.session_state["cached_reference_count"])
+
+
+st.divider()
+
+st.subheader("Automatic training strategy", icon=":material/model_training:")
+
+st.info(reference_note)
+
+st.write(f"**Training strategy:** {reference_mode}")
+training_row_cap = st.select_slider(
+    "Maximum reference rows used for model fitting",
+    options=[10_000, 25_000, 50_000, 100_000],
+    value=50_000,
+    key="training_row_cap",
+    help="A deterministic sample caps model fitting time. Every uploaded record is still scored after training.",
+)
+if reference_count > training_row_cap:
+    rng = np.random.default_rng(42)
+    fit_positions = np.sort(
+        rng.choice(reference_positions, size=training_row_cap, replace=False)
+    )
+else:
+    fit_positions = reference_positions
+reference_features = features.iloc[fit_positions]
+st.write(
+    f"**Reference records:** {reference_count:,} · **Rows used to fit:** {len(reference_features):,}"
+)
+st.caption(
+    f"Training is capped at {training_row_cap:,} rows for responsiveness; all {len(features):,} uploaded rows remain in the scoring pass."
+)
+
+
+# =====================================================
+# THREAT DETECTION
+# =====================================================
+
+st.divider()
+
+st.markdown('<div id="soc-anomaly-detection"></div>', unsafe_allow_html=True)
+st.subheader("Threat detection", icon=":material/manage_search:")
+
+st.markdown('<div id="soc-pytorch"></div>', unsafe_allow_html=True)
+detection_model_choice = st.selectbox(
+    "Detection model",
+    options=["Isolation Forest", "PyTorch Deep Autoencoder"],
+    key="detection_model_choice",
+    help=(
+        "Isolation Forest remains the default. The PyTorch autoencoder learns "
+        "from the selected reference rows and uses a validation-reference "
+        "percentile cutoff; it does not report accuracy without labels."
+    ),
+)
+
+torch_epochs = 12
+torch_reference_percentile = 99.0
+if detection_model_choice == "PyTorch Deep Autoencoder":
+    torch_control_columns = st.columns(2)
+    torch_epochs = torch_control_columns[0].slider(
+        "Maximum epochs",
+        min_value=5,
+        max_value=40,
+        value=12,
+        step=5,
+        key="torch_detection_epochs",
+    )
+    torch_reference_percentile = torch_control_columns[1].slider(
+        "Validation reference percentile",
+        min_value=90.0,
+        max_value=99.9,
+        value=99.0,
+        step=0.5,
+        key="torch_detection_percentile",
+        help="Higher cutoffs create fewer alerts. This is not accuracy or a calibrated probability.",
+    )
+    st.caption(
+        "For labelled data, use the separate PyTorch held-out evaluation mode "
+        "to tune a cutoff against validation labels and measure test performance."
+    )
+
+if st.button(
+    "Start Threat Detection",
+    icon=":material/search:",
+    width="stretch",
+):
+
+    try:
+
+        torch_model = None
+        torch_history = None
+        torch_detection_info = None
+
+        if detection_model_choice == "Isolation Forest":
+            with st.status(
+                f"Fitting Isolation Forest on {len(reference_features):,} reference rows…",
+                expanded=True,
+            ) as detection_status:
+                model = train_detector(
+                    reference_features,
+                    contamination=0.10,
+                    random_state=42,
+                    n_estimators=100,
+                )
+                detection_status.write("Model fitted. Scoring every uploaded record in batches…")
+                score_progress = st.progress(0, text="Scoring uploaded traffic · 0%")
+                results = predict_anomalies(
+                    model,
+                    features,
+                    index=features.index,
+                    batch_size=50_000,
+                    progress_callback=lambda fraction: score_progress.progress(
+                        fraction,
+                        text=f"Scoring uploaded traffic · {fraction:.0%}",
+                    ),
+                )
+                detection_status.update(
+                    label=f"Scored all {len(features):,} uploaded records",
+                    state="complete",
+                    expanded=False,
+                )
+            results["model_name"] = "Isolation Forest"
+        else:
+            from src.torch_autoencoder import (
+                predict_autoencoder,
+                reconstruction_errors,
+                train_autoencoder,
+            )
+
+            reference_groups = pd.util.hash_pandas_object(
+                reference_features,
+                index=False,
+            ).to_numpy()
+            split = GroupShuffleSplit(
+                n_splits=1,
+                test_size=0.20,
+                random_state=42,
+            )
+            train_positions, validation_positions = next(
+                split.split(reference_features, groups=reference_groups)
+            )
+            reference_train = reference_features.iloc[train_positions]
+            reference_validation = reference_features.iloc[validation_positions]
+            if len(reference_train) < 2 or len(reference_validation) < 1:
+                raise ValueError(
+                    "The reference data needs at least two distinct traffic rows "
+                    "for training and one for validation."
+                )
+
+            with st.status(
+                f"Training PyTorch autoencoder · up to {torch_epochs} epochs · {len(reference_features):,} reference rows…",
+                expanded=True,
+            ) as detection_status:
+                training_progress = st.progress(0, text="Training autoencoder · 0%")
+                torch_model = train_autoencoder(
+                    reference_train,
+                    reference_validation,
+                    max_epochs=torch_epochs,
+                    patience=8,
+                    random_state=42,
+                    device="cpu",
+                    progress_callback=lambda fraction: training_progress.progress(
+                        fraction,
+                        text=f"Training autoencoder · epoch progress {fraction:.0%}",
+                    ),
+                )
+                detection_status.write("Training complete. Selecting the reference percentile cutoff…")
+                validation_scores = reconstruction_errors(
+                    torch_model,
+                    reference_validation,
+                ).mean(axis=1).to_numpy()
+                threshold = float(
+                    np.quantile(
+                        validation_scores,
+                        torch_reference_percentile / 100.0,
+                    )
+                )
+                torch_model.threshold = threshold
+                score_progress = st.progress(0, text="Scoring uploaded traffic · 0%")
+                predictions = predict_autoencoder(
+                    torch_model,
+                    features,
+                    threshold=threshold,
+                    batch_size=8_192,
+                    progress_callback=lambda fraction: score_progress.progress(
+                        fraction,
+                        text=f"Scoring uploaded traffic · {fraction:.0%}",
+                    ),
+                )
+                detection_status.update(
+                    label=f"Scored all {len(features):,} uploaded records",
+                    state="complete",
+                    expanded=False,
+                )
+            results = pd.DataFrame(
+                {
+                    "prediction": np.where(predictions["predicted"] == 1, -1, 1),
+                    "status": predictions["status"],
+                    "anomaly_score": predictions["anomaly_score"],
+                    "model_name": "PyTorch Deep Autoencoder",
+                    "detection_threshold": threshold,
+                },
+                index=features.index,
+            )
+            torch_history = torch_model.history
+            torch_detection_info = {
+                "threshold": threshold,
+                "reference_percentile": torch_reference_percentile,
+                "training_seconds": torch_model.training_seconds,
+                "best_validation_loss": torch_model.best_validation_loss,
+                "validation_records": len(reference_validation),
+                "training_records": len(reference_train),
+                "reference_records": reference_count,
+                "scored_records": len(features),
+            }
+
+        results["risk_level"] = results["prediction"].map({
+            -1: "HIGH",
+            1: "NORMAL"
+        })
+
+        results["anomaly_percentile"] = (
+            results["anomaly_score"]
+            .rank(pct=True) * 100
+        )
+        results["severity"] = assign_severity(
+            results["anomaly_score"],
+            results["prediction"] == -1,
+        )
+
+        results = results.sort_values(
+            "anomaly_score",
+            ascending=False
+        )
+
+        st.session_state["detection_results"] = results
+        st.session_state["soc_new_alerts_pending"] = True
+        st.session_state.pop("torch_feature_error_summary", None)
+
+        st.session_state["detection_features"] = features
+
+        st.session_state["benign_reference"] = reference_features
+
+        st.session_state["original_dataset"] = df
+
+        st.session_state["detection_info"] = {
+            "model_name": detection_model_choice,
+            "reference_mode": reference_mode,
+            "reference_note": reference_note,
+            "label_column": label_column,
+            "reference_records": reference_count,
+            "training_records": len(reference_features),
+            "scored_records": len(features),
+        }
+        if torch_model is not None:
+            st.session_state["torch_detection_model"] = torch_model
+            st.session_state["torch_training_history"] = torch_history
+            st.session_state["torch_detection_info"] = torch_detection_info
+        else:
+            st.session_state.pop("torch_detection_model", None)
+            st.session_state.pop("torch_training_history", None)
+            st.session_state.pop("torch_detection_info", None)
+
+        st.success("Threat detection completed!")
+
+    except Exception as error:
+
+        st.error(f"Threat detection failed: {error}")
+
+
+# =====================================================
+# DISPLAY RESULTS
+# =====================================================
+
+if "detection_results" not in st.session_state:
+
+    st.info("Click Start Threat Detection to analyse the dataset.")
+    render_dashboard_placeholder(len(df))
+
+    st.stop()
+
+
+results = st.session_state["detection_results"]
+last_detection_info = st.session_state.get("detection_info", {})
+if last_detection_info.get("model_name", "Isolation Forest") != detection_model_choice:
+    st.info(
+        "The selected detection model changed. Existing results remain visible until you start a new run."
+    )
+
+if "severity" not in results.columns:
+    results = results.copy()
+    results["severity"] = assign_severity(
+        results["anomaly_score"],
+        results["prediction"] == -1,
+    )
+    st.session_state["detection_results"] = results
+
+detection_features = st.session_state["detection_features"]
+
+benign_reference = st.session_state["benign_reference"]
+
+original_dataset = st.session_state["original_dataset"]
+
+
+# =====================================================
+# DETECTION SUMMARY
+# =====================================================
+
+normal_count = int(
+    (results["prediction"] == 1).sum()
+)
+
+suspicious_count = int(
+    (results["prediction"] == -1).sum()
+)
+
+suspicious_results = results[
+    results["prediction"] == -1
+].sort_values(
+    "anomaly_score",
+    ascending=False
+)
+
+severity_counts = results.loc[
+    results["prediction"] == -1,
+    "severity",
+].value_counts()
+critical_count = int(severity_counts.get("Critical", 0))
+high_count = int(severity_counts.get("High", 0))
+medium_count = int(severity_counts.get("Medium", 0))
+low_count = int(severity_counts.get("Low", 0))
+
+st.divider()
+
+st.markdown('<div id="soc-overview"></div>', unsafe_allow_html=True)
+st.subheader("Detection summary", icon=":material/analytics:")
+
+prediction_rate = (
+    suspicious_count / len(results)
+    if len(results)
+    else 0.0
+)
+
+saved_evaluation = st.session_state.get("supervised_evaluation")
+labels_are_usable = (
+    supervised_labels is not None
+    and supervised_labels.nunique() == 2
+)
+if saved_evaluation:
+    accuracy_display = (
+        f"{saved_evaluation['metrics']['accuracy'] * 100:.2f}%"
+    )
+elif labels_are_usable:
+    accuracy_display = "Not calculated"
+else:
+    accuracy_display = "Unavailable"
+
+col1, col2, col3, col4, col5 = st.columns(5)
+
+col1.metric(
+    "Total Records",
+    f"{len(results):,}"
+)
+
+col2.metric(
+    "Normal Records",
+    f"{normal_count:,}"
+)
+
+col3.metric(
+    "Suspicious / Anomalies",
+    f"{suspicious_count:,}"
+)
+
+col4.metric(
+    "Accuracy Rate",
+    accuracy_display,
+    help=(
+        "Accuracy is calculated only by comparing supervised predictions "
+        "with labels in a held-out test partition. It is not inferred from "
+        "the unsupervised anomaly detector."
+    ),
+)
+
+col5.metric(
+    "Prediction Rate",
+    f"{prediction_rate * 100:.2f}%"
+)
+
+st.caption(
+    "Prediction rate is the share marked suspicious. Held-out accuracy compares "
+    "a supervised model with labels from records excluded from training."
+)
+if last_detection_info.get("training_records"):
+    st.caption(
+        f"{last_detection_info.get('model_name', 'Model')} fit rows: "
+        f"{last_detection_info['training_records']:,} of "
+        f"{last_detection_info.get('reference_records', last_detection_info['training_records']):,} reference rows · "
+        f"scored records: {last_detection_info.get('scored_records', len(results)):,}."
+    )
+
+torch_detection_info = st.session_state.get("torch_detection_info")
+if torch_detection_info:
+    st.caption(
+        f"PyTorch detection cutoff: validation-reference {torch_detection_info['reference_percentile']:.1f}th "
+        f"percentile ({torch_detection_info['threshold']:.6f}); "
+        f"training time {torch_detection_info['training_seconds']:.2f}s. "
+        "No accuracy is calculated for this unsupervised detection run."
+    )
+
+if labels_are_usable and not saved_evaluation:
+    if st.button(
+        "Calculate held-out accuracy",
+        key="calculate_heldout_accuracy",
+        help="Runs a grouped train/validation/test evaluation using recognized labels.",
+    ):
+        try:
+            with st.spinner(
+                "Training a supervised model and scoring the held-out test records..."
+            ):
+                accuracy_result = evaluate_supervised_model(df, random_state=42)
+            if accuracy_result.get("available"):
+                store_supervised_evaluation(accuracy_result)
+                st.session_state.pop("heldout_accuracy_error", None)
+                st.rerun()
+            st.session_state["heldout_accuracy_error"] = accuracy_result.get(
+                "reason",
+                "Held-out accuracy is unavailable for this dataset.",
+            )
+        except Exception as error:
+            st.session_state["heldout_accuracy_error"] = str(error)
+
+if st.session_state.get("heldout_accuracy_error"):
+    st.warning(
+        "Held-out accuracy could not be calculated: "
+        f"{st.session_state['heldout_accuracy_error']}"
+    )
+
+if saved_evaluation:
+    st.caption(
+        f"Held-out accuracy is from {saved_evaluation['testing_records']:,} "
+        "grouped test records; the unsupervised alert count remains a separate result."
+    )
+elif supervised_unavailable_reason:
+    st.caption(f"Held-out accuracy unavailable: {supervised_unavailable_reason}")
+
+st.markdown("#### Threat Severity Triage")
+severity_columns = st.columns(4)
+severity_columns[0].metric("Critical", f"{critical_count:,}")
+severity_columns[1].metric("High", f"{high_count:,}")
+severity_columns[2].metric("Medium", f"{medium_count:,}")
+severity_columns[3].metric("Low", f"{low_count:,}")
+st.markdown(
+    "<span class='soc-severity soc-severity-low'>Low</span> &nbsp; "
+    "<span class='soc-severity soc-severity-medium'>Medium</span> &nbsp; "
+    "<span class='soc-severity soc-severity-high'>High</span> &nbsp; "
+    "<span class='soc-severity soc-severity-critical'>Critical</span>",
+    unsafe_allow_html=True,
+)
+st.caption(
+    "Severity is a relative triage tier among flagged records: the top 5% by "
+    "anomaly score are Critical, the next 20% High, the next 35% Medium, and "
+    "the remainder Low. "
+    "It is not a confirmed business-impact rating."
+)
+
+control_room_data = build_soc_control_room_data(
+    original_dataset,
+    results,
+    suspicious_results,
+    severity_counts,
+    label_column,
+    accuracy_display,
+    prediction_rate,
+    last_detection_info.get("model_name", "Anomaly detector"),
+)
+control_room_result = render_soc_control_room(control_room_data)
+investigation_action = getattr(control_room_result, "investigate", None)
+if isinstance(investigation_action, dict):
+    record_id = investigation_action.get("recordId")
+    severity_value = investigation_action.get("severity")
+    if record_id not in results.index:
+        matching_ids = results.index[results.index.astype(str) == str(record_id)]
+        record_id = matching_ids[0] if len(matching_ids) else None
+    if record_id is not None:
+        st.session_state["investigation_anomaly_record"] = record_id
+        if severity_value in SEVERITY_ORDER[:-1]:
+            st.session_state["investigation_severity_filter"] = severity_value
+        st.session_state["_soc_next_app_page"] = "Investigate Threats & Remedies"
+        st.rerun()
+
+st.markdown('<div id="soc-model-performance"></div>', unsafe_allow_html=True)
+st.subheader("Model performance", icon=":material/monitoring:")
+if saved_evaluation:
+    performance = saved_evaluation.get("metrics", {})
+    performance_cols = st.columns(4)
+    for column, metric, label in zip(
+        performance_cols,
+        ("accuracy", "precision", "recall", "f1_score"),
+        ("Held-out accuracy", "Precision", "Recall", "F1 score"),
+    ):
+        column.metric(label, f"{performance.get(metric, 0.0) * 100:.2f}%")
+    st.caption(
+        f"Measured on {saved_evaluation['testing_records']:,} grouped test records "
+        "held out from model fitting and threshold selection."
+    )
+elif st.session_state.get("torch_evaluation"):
+    torch_metrics = st.session_state["torch_evaluation"].get("metrics", {})
+    performance_cols = st.columns(4)
+    for column, metric, label in zip(
+        performance_cols,
+        ("accuracy", "precision", "recall", "f1_score"),
+        ("Held-out accuracy", "Precision", "Recall", "F1 score"),
+    ):
+        column.metric(label, f"{torch_metrics.get(metric, 0.0) * 100:.2f}%")
+    st.caption("PyTorch held-out metrics use test records excluded from training and threshold tuning.")
+else:
+    st.info(
+        "Run a labelled held-out evaluation to display measured accuracy, precision, recall, and F1. "
+        "Unsupervised anomaly results do not produce accuracy."
+    )
+
+render_global_threat_map(original_dataset, results, label_column)
+
+
+# =====================================================
+# THREAT ALERTS
+# =====================================================
+
+if suspicious_count > 0:
+    
+    st.error(
+        f"{suspicious_count:,} suspicious records detected: "
+        f"{critical_count:,} Critical, {high_count:,} High, and "
+        f"{medium_count:,} Medium, and {low_count:,} Low. Review Critical records first."
+    )
+
+else:
+
+    st.success(
+        "No suspicious records were identified by the current model."
+    )
+
+render_alert_monitoring(original_dataset, results, label_column)
+
+
+# =====================================================
+# THREAT ANALYTICS
+# =====================================================
+
+st.divider()
+
+st.markdown('<div id="soc-traffic-analysis"></div>', unsafe_allow_html=True)
+st.subheader("Network traffic analysis", icon=":material/show_chart:")
+
+torch_training_history = st.session_state.get("torch_training_history")
+render_model_activity(original_dataset, results, torch_training_history)
+
+render_traffic_scatter(
+    detection_features,
+    results["severity"],
+    list(detection_features.columns),
+    key_prefix="anomaly",
+    title="Traffic Scatter Plot by Severity",
+)
+
+chart_col1, chart_col2 = st.columns(2)
+
+with chart_col1:
+
+    st.markdown("#### Threat Severity Breakdown")
+
+    classification_data = pd.DataFrame(
+        {
+            "Severity": ["Critical", "High", "Medium", "Low", "Normal"],
+            "Records": [
+                critical_count,
+                high_count,
+                medium_count,
+                low_count,
+                normal_count,
+            ],
+        }
+    )
+
+    severity_fig = px.bar(
+        classification_data,
+        x="Severity", y="Records", color="Severity",
+        color_discrete_map=SEVERITY_COLORS,
+        category_orders={"Severity": [*SEVERITY_ORDER, "Normal"]},
+    )
+    severity_fig.update_layout(
+        height=360, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font_color="#D7E4F5", showlegend=False,
+    )
+    render_soc_chart(severity_fig, width="stretch", theme="streamlit", key="severity_breakdown")
+
+with chart_col2:
+
+    st.markdown("#### Anomaly Score Distribution")
+    st.caption("Interactive anomaly score distribution and activity timeline are shown above.")
+
+st.markdown("#### Attack Types Among Flagged Records")
+render_attack_type_distribution(
+    original_dataset,
+    suspicious_results.index,
+    label_column,
+)
+
+if st.session_state.get("torch_detection_model") is not None and suspicious_count:
+    st.markdown("#### Feature-level reconstruction error")
+    if st.button(
+        "Analyze feature reconstruction errors",
+        key="analyze_torch_feature_errors",
+    ):
+        try:
+            from src.torch_autoencoder import reconstruction_errors
+
+            top_indices = suspicious_results.head(1000).index
+            top_feature_rows = detection_features.loc[top_indices]
+            error_frame = reconstruction_errors(
+                st.session_state["torch_detection_model"],
+                top_feature_rows,
+            )
+            st.session_state["torch_feature_error_summary"] = (
+                error_frame.mean()
+                .nlargest(15)
+                .sort_values(ascending=True)
+                .rename("mean squared reconstruction error")
+            )
+            st.session_state["torch_reconstruction_error_distribution"] = (
+                error_frame.mean(axis=1).rename("Reconstruction error")
+            )
+        except Exception as error:
+            st.warning(f"Feature reconstruction analysis failed: {error}")
+
+    feature_error_summary = st.session_state.get("torch_feature_error_summary")
+    if feature_error_summary is not None:
+        error_data = feature_error_summary.rename_axis("Feature").reset_index(name="Mean squared error")
+        error_fig = px.bar(
+            error_data, x="Mean squared error", y="Feature", orientation="h",
+            color_discrete_sequence=[SEVERITY_COLORS["Critical"]],
+        )
+        error_fig.update_layout(
+            height=420, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+            font_color="#D7E4F5", showlegend=False,
+        )
+        render_soc_chart(error_fig, width="stretch", theme="streamlit", key="feature_reconstruction_errors")
+        reconstruction_distribution = st.session_state.get("torch_reconstruction_error_distribution")
+        if reconstruction_distribution is not None and not reconstruction_distribution.empty:
+            distribution_fig = px.histogram(
+                reconstruction_distribution.rename_axis("Record").reset_index(),
+                x="Reconstruction error", nbins=36,
+                color_discrete_sequence=[SEVERITY_COLORS["Critical"]],
+                labels={"Reconstruction error": "Mean per-record reconstruction error"},
+            )
+            distribution_fig.update_layout(
+                height=320, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                font_color="#D7E4F5", showlegend=False,
+            )
+            st.markdown("#### Autoencoder reconstruction error distribution")
+            st.caption("Distribution is calculated over up to the 1,000 highest-ranked suspicious records.")
+            render_soc_chart(distribution_fig, width="stretch", theme="streamlit", key="torch_reconstruction_error_distribution_chart")
+
+
+# =====================================================
+# HIGH PRIORITY THREATS
+# =====================================================
+
+st.divider()
+
+st.markdown('<div id="soc-investigation"></div>', unsafe_allow_html=True)
+st.subheader("Threat investigation queue", icon=":material/gpp_maybe:")
+
+if not suspicious_results.empty:
+
+    severity_filter = st.selectbox(
+        "Show threat severity",
+        options=["All severities", "Critical", "High", "Medium", "Low"],
+        key="dashboard_severity_filter",
+    )
+    displayed_results = suspicious_results
+    if severity_filter != "All severities":
+        displayed_results = suspicious_results.loc[
+            suspicious_results["severity"] == severity_filter
+        ]
+
+    high_priority_records = original_dataset.loc[
+        displayed_results.index
+    ].copy()
+    for column in displayed_results.columns:
+        output_column = column
+        if output_column in high_priority_records.columns:
+            output_column = f"model_{output_column}"
+        high_priority_records[output_column] = displayed_results[column]
+
+    st.caption(
+        f"Showing {len(displayed_results):,} {severity_filter.lower()} flagged "
+        "records, ranked by anomaly score. Severity is a relative triage tier; "
+        "the score does not confirm attacks."
+    )
+
+    st.dataframe(
+        high_priority_records.head(100),
+        alt="Severity-filtered anomalous traffic records with original uploaded fields and model scores.",
+        width="stretch",
+        height=400
+    )
+
+else:
+
+    st.info("No suspicious records to display.")
+
+
+# =====================================================
+# INVESTIGATION PAGE SHORTCUT
+# =====================================================
+
+st.info('Open the Investigate Threats & Remedies page from the sidebar to inspect a flagged record and review response guidance.')
+
+
+# =====================================================
+# ALL DETECTION RESULTS
+# =====================================================
+
+st.divider()
+
+st.subheader("All detection results", icon=":material/table_view:")
+
+st.caption(
+    "Original traffic fields are included; rows are sorted by anomaly score, highest first."
+)
+
+display_indices = results.index[:1000]
+all_detection_records = original_dataset.loc[display_indices].copy()
+display_results = results.loc[display_indices]
+for column in display_results.columns:
+    output_column = column
+    if output_column in all_detection_records.columns:
+        output_column = f"model_{output_column}"
+    all_detection_records[output_column] = display_results[column]
+
+st.dataframe(
+    all_detection_records.head(1000),
+    alt="First 1,000 network traffic records with their model predictions and anomaly scores.",
+    width="stretch",
+    height=400
+)
+
+
+# =====================================================
+# DOWNLOAD REPORT
+# =====================================================
+
+st.markdown('<div id="soc-reports"></div>', unsafe_allow_html=True)
+st.subheader("Reports & export", icon=":material/download:")
+st.caption("Prepare the complete CSV only when you need it; large dataset exports can take a moment.")
+if st.button("Prepare complete detection report", key="prepare_threat_report"):
+    with st.spinner("Building the complete report from the uploaded dataset..."):
+        report = original_dataset.join(results, rsuffix="_model")
+        st.session_state["threat_report_csv"] = report.to_csv(index=False).encode("utf-8")
+if "threat_report_csv" in st.session_state:
+    st.download_button(
+        label="Download Complete Detection Report",
+        data=st.session_state["threat_report_csv"],
+        file_name="threat_detection_report.csv",
+        mime="text/csv",
+        width="stretch",
+    )
+
+st.markdown('<div id="soc-settings"></div>', unsafe_allow_html=True)
+st.subheader("Dashboard settings & data scope", icon=":material/settings:")
+with st.container(border=True):
+    settings_cols = st.columns(3)
+    settings_cols[0].metric("Analysis model", last_detection_info.get("model_name", "Not run"))
+    settings_cols[1].metric(
+        "Timestamp field",
+        find_traffic_column(original_dataset, TIMESTAMP_ALIASES) or "Not available",
+    )
+    has_geo = (
+        find_traffic_column(original_dataset, ("source latitude", "source_latitude", "src latitude", "src_lat"))
+        and find_traffic_column(original_dataset, ("source longitude", "source_longitude", "src longitude", "src_lon"))
+    ) or (
+        find_traffic_column(original_dataset, ("latitude", "lat"))
+        and find_traffic_column(original_dataset, ("longitude", "lon", "lng"))
+    )
+    settings_cols[2].metric("Geolocation", "Provided" if has_geo else "Not provided")
+    st.caption(
+        "Detection runs on the uploaded dataset snapshot. Severity is a relative triage tier. "
+        "The map uses only CSV coordinates; this app does not subscribe to live telemetry, "
+        "resolve IP geolocation, or take containment actions. Compact navigation and alert "
+        "acknowledgements are session-local settings in the sidebar."
+    )
+
+
+# =====================================================
+# FINAL DISCLAIMER
+# =====================================================
+
+st.info(
+    "Important: Anomaly scores indicate unusual behaviour relative "
+    "to the selected reference data. They do not confirm cyberattacks. "
+    "Known-pattern matches are investigation hints, not automatic "
+    "whitelisting decisions. Analyst review is required."
+)

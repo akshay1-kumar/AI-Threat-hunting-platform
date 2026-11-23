@@ -1,0 +1,36 @@
+[server]
+maxUploadSize = 1024
+
+[theme]
+base = "dark"
+primaryColor = "#087EBB"
+backgroundColor = "#050B14"
+secondaryBackgroundColor = "#0C1828"
+textColor = "#EAF4FF"
+linkColor = "#82DEFF"
+borderColor = "#203B55"
+font = "sans serif"
+headingFontSizes = ["2.25rem", "1.8rem", "1.4rem", "1.15rem", "1rem", "0.9rem"]
+headingFontWeights = [750, 700, 650, 650, 600, 600]
+metricValueFontSize = "2rem"
+metricValueFontWeight = 700
+baseRadius = "14px"
+buttonRadius = "12px"
+showWidgetBorder = true
+showSidebarBorder = true
+chartCategoricalColors = ["#39D5FF", "#FACC15", "#F97316", "#B06BFF", "#FF3158", "#4287FF"]
+redColor = "#FF3158"
+orangeColor = "#F97316"
+yellowColor = "#FACC15"
+blueColor = "#38BDF8"
+violetColor = "#A855F7"
+paddingTop = "1rem"
+paddingBottom = "2rem"
+
+[theme.sidebar]
+backgroundColor = "#081321"
+secondaryBackgroundColor = "#0C1A2A"
+textColor = "#EAF4FF"
+linkColor = "#82DEFF"
+borderColor = "#203B55"
+primaryColor = "#087EBB"

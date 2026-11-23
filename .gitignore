@@ -1,0 +1,46 @@
+# Python environments, bytecode, and test caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.vscode/
+
+# Frontend dependencies and package-manager caches
+**/node_modules/
+**/.pnpm-store/
+
+# Local benchmark datasets; keep downloaded and generated CSVs out of Git.
+dataset/**/*.csv
+!dataset/sample/
+!dataset/sample/test_network_traffic.csv
+
+# Keep the original local archive; the text-encoded copy is the portable asset.
+assets/geodata/ne_110m_admin_0_countries.zip
+
+# Trained model artifacts and local analysis outputs
+models/*
+results/
+reports/
+screenshots/
+notebooks/
+experiment_script.txt
+*.joblib
+*.pkl
+*.pt
+*.pth
+*.onnx
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini

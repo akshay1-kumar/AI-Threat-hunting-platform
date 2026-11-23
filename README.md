@@ -1,0 +1,73 @@
+# AI Threat Hunting Platform
+
+An AI Threat Hunting Platform that uses artificial intelligence and machine learning to identify unusual activity, suspicious patterns, and potential cyber threats in cybersecurity log data. This Streamlit SOC dashboard analyzes uploaded network-flow CSV files with unsupervised anomaly detection, an optional PyTorch autoencoder, a separate supervised evaluation path for recognized binary labels, threat triage and investigation, interactive charts, and report exports.
+
+## What it does
+
+- Upload and inspect a network traffic CSV.
+- Run Isolation Forest or train a PyTorch deep autoencoder on the uploaded data.
+- Review anomaly scores, ranked events, severity groups, and investigation/remedy guidance.
+- Explore interactive charts and a world map when the upload contains supported geographic coordinates.
+- Use supervised evaluation only when the label column and values match the project's explicit safe mappings. Unknown labels are not guessed; the app falls back to unsupervised analysis.
+- Use the React SOC control-room component embedded in Streamlit for filtering and sorting detected events.
+
+Uploaded CSV analysis is an offline dataset analysis, not a live telemetry feed. Accuracy is shown only for a labeled held-out evaluation; the anomaly detection prediction rate is the fraction flagged by the selected detector and is not an accuracy score.
+
+## Requirements
+
+- Python 3.12
+- Node.js 20.19+ or 22.12+, plus pnpm 9 for rebuilding the React component
+- Windows PowerShell examples below; the Python and Streamlit commands also work on macOS/Linux with the usual virtual-environment path changes
+
+## Install and run (Windows PowerShell)
+
+From the project root:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+npm install --global pnpm@9
+Set-Location dashboard\components\soc_control_room
+pnpm install --frozen-lockfile
+pnpm run build
+Set-Location ..\..\..
+
+python -m streamlit run dashboard\app.py
+```
+
+Then open the local URL printed by Streamlit and upload a CSV. The source and built assets for the React component are both included; rebuilding requires the Node dependencies above.
+
+## Datasets
+
+The app accepts CSV uploads and has explicit binary label mappings for the benchmark families below. Only the tiny synthetic UI sample is included; benchmark CSVs stay local and must be downloaded from their official sources. Read [dataset/README.md](dataset/README.md) for representative files, download links, label notes, attribution, and local evaluation commands.
+
+| Dataset family | Representative CSV | Included in this repository? |
+| --- | --- | --- |
+| CIC-IDS2017 | `Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv` | No; download from the official CIC page |
+| CSE-CIC-IDS2018 | `Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv` | No; download locally and create the 100k evaluation sample |
+| UNSW-NB15 | `UNSW_NB15_training-set.csv` | No; download from the official UNSW page |
+
+Dataset use and redistribution terms are separate from the project source. Follow each provider's terms and citations in [dataset/README.md](dataset/README.md).
+
+## Development checks
+
+Run the unit tests that do not require downloading external benchmark CSVs:
+
+```powershell
+python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_anomaly_detector tests.test_preprocessor
+node --test tests/test_soc_control_room_sorting.mjs
+```
+
+The full CIC-IDS2018 and UNSW-NB15 evaluator commands require their documented local files. For CIC-IDS2018, download the representative flow CSV and generate the evaluator's 100k sample with `python -m tests.create_ids2018_sample` first:
+
+```powershell
+python -u -m tests.test_evaluator
+python -u -m tests.test_unsw_evaluator
+```
+
+## Project source license
+
+This initial public release does not include a license for the project source code. Public visibility on GitHub does not by itself grant reuse rights. Dataset rights and attribution are documented separately.
