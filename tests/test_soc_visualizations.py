@@ -105,7 +105,9 @@ class SocVisualizationTests(unittest.TestCase):
         self.assertTrue(figure.data[0].name.startswith("Country boundaries"))
         self.assertGreater(sum(value is not None for value in figure.data[0].lon), 1_000)
         self.assertFalse(figure.layout.geo.showcountries)
-        self.assertEqual("No mapped events yet", figure.layout.annotations[0].text)
+        annotation = figure.layout.annotations[0].text
+        self.assertTrue(annotation.startswith("No mapped events yet"))
+        self.assertIn("No supplied coordinates", annotation)
 
     def test_country_boundaries_load_from_encoded_archive_fallback(self):
         encoded_archive = (

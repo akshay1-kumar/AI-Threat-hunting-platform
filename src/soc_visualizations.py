@@ -8,6 +8,7 @@ from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 import struct
+import textwrap
 import zipfile
 
 import numpy as np
@@ -286,9 +287,9 @@ def build_geospatial_threats(
         return {
             "available": False,
             "reason": (
-                "This CSV has no source/destination latitude and longitude fields. "
-                "IP addresses are not geolocated automatically, so no real locations "
-                "or attack paths are shown."
+                "This CSV has no latitude/longitude columns, so threat locations "
+                "cannot be plotted. Add src_lat/src_lon and dst_lat/dst_lon (or "
+                "lat/lon) columns to map events; IP addresses are not geolocated automatically."
             ),
         }
 
@@ -387,8 +388,15 @@ def make_global_threat_map(map_data: dict) -> go.Figure:
             showframe=False,
             bgcolor="rgba(0,0,0,0)",
         )
+        # Say on the map itself why nothing is plotted; an empty world map
+        # with only "No mapped events yet" read as a broken map.
+        reason = str(map_data.get("reason") or "").strip()
+        annotation_text = "No mapped events yet"
+        if reason:
+            wrapped_reason = "<br>".join(textwrap.wrap(reason, width=70))
+            annotation_text += f"<br><span style='font-size:11px'>{wrapped_reason}</span>"
         fig.add_annotation(
-            text="No mapped events yet",
+            text=annotation_text,
             x=0.5,
             y=0.5,
             xref="paper",

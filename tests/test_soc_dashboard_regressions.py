@@ -115,5 +115,68 @@ class DashboardRegressionTests(unittest.TestCase):
         self.assertNotIn("benign reference", why)
 
 
+def labelled_flows(rows=300, separable=True):
+    """Benign traffic plus DDoS rows that are either extreme or benign-looking."""
+    frame = make_smoke_dataset(rows).drop(columns=["Attack Type"])
+    attack = np.arange(rows) % 3 == 0
+    frame["Label"] = np.where(attack, "DDoS", "BENIGN")
+    if separable:
+        for column in ("flow_duration", "total_fwd_packets", "flow_bytes_s"):
+            frame.loc[attack, column] = frame.loc[attack, column] * 50 + 10_000
+    else:
+        benign_median = frame.loc[~attack].median(numeric_only=True)
+        for column in benign_median.index:
+            frame[column] = frame[column].astype(float)
+            frame.loc[attack, column] = benign_median[column]
+    return frame
+
+
+class AlertContextRegressionTests(unittest.TestCase):
+    def test_missing_ip_columns_are_explained_once(self):
+        frame = labelled_flows().drop(columns=["Source IP", "Destination IP"])
+        app = run_detection(frame)
+
+        self.assertEqual(exceptions(app), [])
+        self.assertTrue(any("no source or destination IP address columns" in i.value for i in app.info))
+        cards = [m.value for m in app.markdown if m.value.startswith("Source")]
+        self.assertTrue(cards)
+        self.assertTrue(all(card == "Source IP: not in this CSV" for card in cards))
+
+    def test_benign_labelled_alerts_are_described_and_attack_filter_works(self):
+        app = run_detection(labelled_flows())
+        captions = [c.value for c in app.caption]
+        self.assertTrue(any(c.startswith("Dataset labels ('Label') on the") and "DDoS" in c for c in captions))
+
+        app.multiselect(key="monitor_severity_filter").set_value(["Critical", "High", "Medium", "Low"]).run()
+        titles = [m.value for m in app.markdown if m.value in (
+            "**DDoS**", "**BENIGN (dataset label: no attack)**")]
+        self.assertTrue(titles)
+        self.assertNotIn("**BENIGN**", [m.value for m in app.markdown])
+
+        app.toggle(key="monitor_attack_only").set_value(True).run()
+        titles = [m.value for m in app.markdown if m.value.startswith("**") and (
+            "DDoS" in m.value or "BENIGN" in m.value)]
+        self.assertTrue(titles)
+        self.assertTrue(all(title == "**DDoS**" for title in titles))
+
+    def test_warning_when_no_flagged_record_carries_an_attack_label(self):
+        app = run_detection(labelled_flows(separable=False))
+        results = app.session_state["detection_results"]
+        frame = app.session_state["uploaded_dataset"]
+        flagged_labels = set(frame.loc[results["prediction"] == -1, "Label"])
+        if flagged_labels != {"BENIGN"}:
+            self.skipTest(f"detector flagged attack rows: {flagged_labels}")
+        self.assertTrue(any("None of the flagged records carries an attack label" in w.value
+                            for w in app.warning))
+
+    def test_investigation_record_shows_destination_ip(self):
+        app = run_detection(labelled_flows())
+        next(b for b in app.button if b.label == "Investigate").click().run()
+
+        lines = [m.value for m in app.markdown if m.value.startswith("**Destination IP address:**")]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("198.51.100.", lines[0])
+
+
 if __name__ == "__main__":
     unittest.main()

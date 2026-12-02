@@ -238,6 +238,25 @@ def display_record_value(value):
     return str(value).strip() or "Not provided"
 
 
+def is_benign_label(value):
+    """True when a dataset label value means normal traffic."""
+    if value is None or pd.isna(value):
+        return False
+    return str(value).strip().lower() in BENIGN_VALUES | {"normal traffic"}
+
+
+def describe_dataset_label(value):
+    """Show a dataset label as an event type without implying an attack.
+
+    A flagged record that the dataset labels "Benign" has no attack type; the
+    bare word in an "Event type" field read as if the type were missing.
+    """
+    text = display_record_value(value)
+    if is_benign_label(value):
+        return f"{text} (dataset label: no attack)"
+    return text
+
+
 def dismiss_priority_alert_popup():
     """Clear the alert when an analyst closes the modal with Escape or its X."""
     st.session_state.pop("soc_alert_popup", None)
@@ -363,12 +382,19 @@ def render_investigation_documentation(
         if time_column is not None
         else "Not provided by dataset"
     )
-    event_type_text = display_record_value(event_type)
+    destination_column = find_traffic_column(dataset, DESTINATION_IP_ALIASES)
+    destination_ip = (
+        display_record_value(record[destination_column])
+        if destination_column is not None
+        else "Not provided by dataset"
+    )
+    event_type_text = describe_dataset_label(event_type)
     notes_by_case = st.session_state.setdefault("investigation_observations", {})
     notes_key = str(case_key)
 
     st.markdown("### Investigation Record")
     st.markdown(f"**Source IP address:** {source_ip}")
+    st.markdown(f"**Destination IP address:** {destination_ip}")
     st.markdown(f"**Event type:** {event_type_text}")
     st.markdown(f"**Time of activity:** {activity_time}")
     st.markdown(f"**Why the event was flagged:** {why_flagged}")
@@ -396,6 +422,7 @@ def render_investigation_documentation(
             {
                 "record_id": str(record_id),
                 "source_ip_address": source_ip,
+                "destination_ip_address": destination_ip,
                 "event_type": event_type_text,
                 "activity_time": activity_time,
                 "why_flagged": why_flagged,
@@ -675,8 +702,12 @@ def render_alert_monitoring(dataset, results, label_column):
         records[f"_model_{column}"] = results[column]
     records["_record_index"] = records.index
     records["_event_type"] = (
-        records[attack_column].astype("string").fillna("Not provided").astype(str)
+        records[attack_column].map(describe_dataset_label)
         if attack_column else "Not provided"
+    )
+    records["_attack_labelled"] = (
+        records[attack_column].notna() & ~records[attack_column].map(is_benign_label)
+        if attack_column else False
     )
     if timestamp_column:
         records["_event_time"] = pd.to_datetime(records[timestamp_column], errors="coerce", utc=True)
@@ -710,7 +741,7 @@ def render_alert_monitoring(dataset, results, label_column):
             attack_value = traffic_record[attack_column] if attack_column else None
             score = results.loc[record_index, "anomaly_score"]
             details = [
-                ("Event type", display_record_value(attack_value)),
+                ("Event type", describe_dataset_label(attack_value)),
                 (
                     "Source IP address",
                     display_record_value(traffic_record[source_column]) if source_column else "Not provided",
@@ -737,6 +768,47 @@ def render_alert_monitoring(dataset, results, label_column):
         render_priority_alert_popup(priority_alert)
 
     alerts = records.loc[records["_model_prediction"] == -1].copy()
+
+    if source_column is None and destination_column is None:
+        st.info(
+            "This CSV has no source or destination IP address columns, so the "
+            "alerts cannot show IP addresses. Upload flow data that includes "
+            "fields such as 'Src IP' and 'Dst IP' to see them.",
+            icon=":material/lan:",
+        )
+
+    attack_only = False
+    if attack_column is not None and not alerts.empty:
+        label_counts = (
+            dataset.loc[alerts.index, attack_column].map(display_record_value).value_counts()
+        )
+        st.caption(
+            f"Dataset labels ('{attack_column}') on the {len(alerts):,} flagged records: "
+            + " · ".join(f"{label} {count:,}" for label, count in label_counts.head(10).items())
+        )
+        attack_labelled = int(alerts["_attack_labelled"].sum())
+        if attack_labelled == 0:
+            dataset_attacks = int(
+                (dataset[attack_column].notna() & ~dataset[attack_column].map(is_benign_label)).sum()
+            )
+            if dataset_attacks:
+                st.warning(
+                    f"None of the flagged records carries an attack label, although the "
+                    f"dataset labels {dataset_attacks:,} records as attacks. The selected "
+                    "model missed them in this run; try the other detection model.",
+                    icon=":material/report:",
+                )
+        else:
+            attack_only = st.toggle(
+                f"Only show alerts the dataset labels as attacks ({attack_labelled:,})",
+                value=False,
+                key="monitor_attack_only",
+                help=(
+                    "Uses the uploaded dataset's labels to hide flagged records it "
+                    "marks as benign. Labels are not used for model training or thresholds."
+                ),
+            )
+
     filter_cols = st.columns([1, 1, 1.4, 1.4])
     with filter_cols[0]:
         severity_filter = st.multiselect(
@@ -764,6 +836,8 @@ def render_alert_monitoring(dataset, results, label_column):
         )
 
     filtered = alerts.loc[alerts["_model_severity"].isin(severity_filter)].copy()
+    if attack_only:
+        filtered = filtered.loc[filtered["_attack_labelled"]]
     if source_column and source_search.strip():
         filtered = filtered.loc[
             filtered[source_column].astype("string").str.contains(source_search.strip(), case=False, na=False, regex=False)
@@ -807,7 +881,9 @@ def render_alert_monitoring(dataset, results, label_column):
                 )
                 detail_cols[1].markdown(f"**{event['_event_type']}**")
                 detail_cols[2].markdown(
-                    f"Source: {display_record_value(event[source_column]) if source_column else 'Not provided'}"
+                    f"Source: {display_record_value(event[source_column])}"
+                    if source_column
+                    else "Source IP: not in this CSV"
                 )
                 detail_cols[3].markdown(
                     f"Score: {float(event['_model_anomaly_score']):.5f}"
@@ -1307,7 +1383,7 @@ def build_soc_control_room_data(
                 "score": float(score) if pd.notna(score) else 0.0,
                 "percentile": float(percentile) if pd.notna(percentile) else 0.0,
                 "eventType": (
-                    display_record_value(record[attack_type_column])
+                    describe_dataset_label(record[attack_type_column])
                     if attack_type_column is not None
                     else "Unclassified anomaly"
                 ),
@@ -1534,7 +1610,7 @@ def render_anomaly_investigation(df, results, benign_reference, label_column, re
     col3.metric("Severity", selected["severity"])
     col4.metric(
         "Dataset attack type",
-        str(attack_type) if attack_type is not None else "Not provided",
+        describe_dataset_label(attack_type),
     )
     st.caption(
         f"Relative anomaly percentile: {selected['anomaly_percentile']:.2f}%. "
@@ -1663,7 +1739,7 @@ def render_supervised_investigation(df, evaluation):
     )
     col4.metric(
         "Dataset attack type",
-        str(attack_type) if attack_type is not None else "Not provided",
+        describe_dataset_label(attack_type),
     )
     st.caption(
         f"Uncalibrated model attack score: {prediction['attack_probability']:.4f}. "
@@ -2259,7 +2335,7 @@ def render_torch_investigation(df, evaluation):
     col1.metric("Model prediction", prediction["status"])
     col2.metric("Severity", prediction["severity"])
     col3.metric("Dataset actual label", "Attack" if int(prediction["actual"]) else "Normal")
-    col4.metric("Dataset attack type", str(attack_type) if attack_type is not None else "Not provided")
+    col4.metric("Dataset attack type", describe_dataset_label(attack_type))
     st.caption(
         f"Mean scaled squared reconstruction error: {prediction['anomaly_score']:.6f} · "
         f"Validation-selected threshold: {evaluation['threshold']:.6f}. "
