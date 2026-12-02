@@ -10,6 +10,10 @@ An AI Threat Hunting Platform that uses artificial intelligence and machine lear
 - Explore interactive charts and a world map when the upload contains supported geographic coordinates.
 - Use supervised evaluation only when the label column and values match the project's explicit safe mappings. Unknown labels are not guessed; the app falls back to unsupervised analysis.
 - Use the React SOC control-room component embedded in Streamlit for filtering and sorting detected events.
+- Get a cross-module **Security Overview** (severity, detection confidence, anomaly trend, ATT&CK technique distribution, threat-intelligence statistics) with a data-coverage panel that explains which sections the uploaded CSV can support.
+- Check indicators against threat-intelligence sources, map evidence to MITRE ATT&CK and D3FEND, ask a local AI analyst grounded in the results, and compare detectors on the Model Performance page (sections below).
+
+Workspaces in the sidebar: Threat Dashboard (upload, detection, alerts, traffic analysis, map), Security Overview, Investigate Threats & Remedies, Threat Intelligence, MITRE ATT&CK, MITRE D3FEND, AI Security Analyst, and Model Performance. Severity colours are consistent everywhere: Low blue, Medium yellow, High orange, Critical red.
 
 Uploaded CSV analysis is an offline dataset analysis, not a live telemetry feed. Accuracy is shown only for a labeled held-out evaluation; the anomaly detection prediction rate is the fraction flagged by the selected detector and is not an accuracy score.
 
@@ -108,7 +112,7 @@ Dataset use and redistribution terms are separate from the project source. Follo
 Run the unit tests that do not require downloading external benchmark CSVs:
 
 ```powershell
-python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre tests.test_model_performance tests.test_genai
+python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre tests.test_model_performance tests.test_genai tests.test_dashboard_upgrade
 node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 

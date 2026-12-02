@@ -15,12 +15,14 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+from src.timestamps import infer_dayfirst, parse_timestamps
+
 
 SEVERITY_COLORS = {
     "Low": "#38BDF8",
     "Medium": "#FACC15",
     "High": "#F97316",
-    "Critical": "#A855F7",
+    "Critical": "#FF3158",
     "Normal": "#64748B",
 }
 
@@ -266,8 +268,9 @@ def build_geospatial_threats(
 
     timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
     if time_range in TIME_WINDOWS and timestamp_column:
-        event_times = pd.to_datetime(events[timestamp_column], errors="coerce", utc=True)
-        newest_time = pd.to_datetime(dataset[timestamp_column], errors="coerce", utc=True).max()
+        dayfirst = infer_dayfirst(dataset[timestamp_column])
+        event_times = parse_timestamps(events[timestamp_column], dayfirst=dayfirst)
+        newest_time = parse_timestamps(dataset[timestamp_column], dayfirst=dayfirst).max()
         if pd.notna(newest_time):
             events = events.loc[event_times >= newest_time - TIME_WINDOWS[time_range]].copy()
     if events.empty:

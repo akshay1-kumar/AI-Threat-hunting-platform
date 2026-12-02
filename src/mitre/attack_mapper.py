@@ -31,6 +31,7 @@ from src.mitre.label_mappings import (
     normalize_attack_label,
 )
 from src.mitre.technique_database import MitreKnowledgeBase
+from src.timestamps import infer_dayfirst, parse_timestamps  # noqa: F401 (re-exported)
 
 
 PORT_SCAN_MIN_PORTS = 20
@@ -89,15 +90,6 @@ class MappingReport:
         )
 
 
-def parse_timestamps(series: pd.Series) -> pd.Series:
-    """Parse dataset timestamps; use day-first when a value proves it (e.g. 14/02/2018)."""
-    text = series.astype("string")
-    sample = text.dropna().head(2000)
-    first_fields = sample.str.extract(r"^\s*(\d{1,2})[/.-](\d{1,2})[/.-]\d{2,4}")[0].dropna()
-    dayfirst = bool(len(first_fields)) and (pd.to_numeric(first_fields, errors="coerce") > 12).any()
-    return pd.to_datetime(text, errors="coerce", utc=True, dayfirst=dayfirst, format="mixed")
-
-
 def _technique_fields(kb: MitreKnowledgeBase, technique_id: str) -> dict:
     return {
         "technique_id": technique_id,
@@ -120,7 +112,10 @@ def map_detections(
     flagged_index = flagged.index.intersection(dataset.index)
     notes: list[str] = []
     timestamps = (
-        parse_timestamps(dataset.loc[flagged_index, timestamp_column])
+        parse_timestamps(
+            dataset.loc[flagged_index, timestamp_column],
+            dayfirst=infer_dayfirst(dataset[timestamp_column]),
+        )
         if timestamp_column and timestamp_column in dataset else pd.Series(pd.NaT, index=flagged_index)
     )
 

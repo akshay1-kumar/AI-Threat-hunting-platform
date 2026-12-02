@@ -41,12 +41,14 @@ from src.soc_visualizations import (
 )
 from src.soc_dashboard_queue import select_ranked_events_per_severity
 from src.model_comparison import reference_percentiles, signal_strength
+from src.timestamps import infer_dayfirst, parse_timestamps
 from src.run_registry import save_run
 from dashboard.views.threat_intelligence import render_threat_intelligence_page
 from dashboard.views.mitre_attack import render_mitre_attack_page
 from dashboard.views.mitre_defend import render_mitre_defend_page
 from dashboard.views.model_performance import render_model_performance_page
 from dashboard.views.ai_analyst import render_ai_analyst_page
+from dashboard.views.security_overview import render_security_overview_page
 
 
 # =====================================================
@@ -717,7 +719,9 @@ def render_alert_monitoring(dataset, results, label_column):
         if attack_column else False
     )
     if timestamp_column:
-        records["_event_time"] = pd.to_datetime(records[timestamp_column], errors="coerce", utc=True)
+        records["_event_time"] = parse_timestamps(
+            records[timestamp_column], dayfirst=infer_dayfirst(dataset[timestamp_column])
+        )
 
     if st.session_state.pop("soc_new_alerts_pending", False):
         notified = st.session_state.setdefault("soc_notified_alert_ids", set())
@@ -978,7 +982,10 @@ def render_model_activity(dataset, results, training_history=None):
 
     timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
     if timestamp_column:
-        times = pd.to_datetime(dataset.loc[results.index, timestamp_column], errors="coerce", utc=True)
+        times = parse_timestamps(
+            dataset.loc[results.index, timestamp_column],
+            dayfirst=infer_dayfirst(dataset[timestamp_column]),
+        )
         activity = pd.DataFrame({"time": times, "severity": results["severity"], "prediction": results["prediction"]}).dropna(subset=["time"])
         flagged_activity = activity.loc[activity["prediction"] == -1]
         if not flagged_activity.empty:
@@ -1873,6 +1880,32 @@ def analyst_context(dataset, dataset_name):
     }
 
 
+def data_coverage(dataset):
+    """Which optional fields the uploaded CSV provides (for the overview)."""
+    label_column = st.session_state.get("cached_label_column") or detect_label_column(dataset)
+    from src.soc_visualizations import (
+        DESTINATION_LATITUDE_ALIASES, DESTINATION_LONGITUDE_ALIASES,
+        GENERIC_LATITUDE_ALIASES, GENERIC_LONGITUDE_ALIASES,
+        SOURCE_LATITUDE_ALIASES, SOURCE_LONGITUDE_ALIASES,
+    )
+
+    latitude = find_traffic_column(
+        dataset, SOURCE_LATITUDE_ALIASES + DESTINATION_LATITUDE_ALIASES + GENERIC_LATITUDE_ALIASES
+    )
+    longitude = find_traffic_column(
+        dataset, SOURCE_LONGITUDE_ALIASES + DESTINATION_LONGITUDE_ALIASES + GENERIC_LONGITUDE_ALIASES
+    )
+    return {
+        "label_column": label_column,
+        "attack_type_column": find_attack_type_column(dataset, label_column),
+        "source_ip_column": find_traffic_column(dataset, SOURCE_IP_ALIASES),
+        "destination_ip_column": find_traffic_column(dataset, DESTINATION_IP_ALIASES),
+        "destination_port_column": find_traffic_column(dataset, DESTINATION_PORT_ALIASES),
+        "timestamp_column": find_traffic_column(dataset, TIMESTAMP_ALIASES),
+        "geo_columns": f"{latitude}, {longitude}" if latitude and longitude else None,
+    }
+
+
 def clear_detection_state():
     keys = [
         "uploaded_dataset",
@@ -2481,42 +2514,49 @@ st.sidebar.title("SOC Navigation")
 if "_soc_next_app_page" in st.session_state:
     st.session_state["app_page"] = st.session_state.pop("_soc_next_app_page")
 
+# Page value -> (group, description). Values are kept stable because other
+# pages navigate by setting st.session_state["_soc_next_app_page"].
+APP_PAGES = {
+    "Threat Dashboard": ("Detect", "Upload, AI detection, traffic analysis, alerts, map"),
+    "Security Overview": ("Overview", "Summary across detection, ATT&CK, and intelligence"),
+    "Investigate Threats & Remedies": ("Respond", "Record evidence, remedies, ATT&CK, notes"),
+    "Threat Intelligence": ("Intelligence", "IOC reputation, watchlist, STIX export"),
+    "MITRE ATT&CK": ("Intelligence", "Technique mapping, matrix, timeline"),
+    "MITRE D3FEND": ("Respond", "Defensive countermeasures"),
+    "AI Security Analyst": ("Analyse", "Grounded explanations and report drafts"),
+    "Model Performance": ("Analyse", "Confidence, model agreement, saved runs"),
+}
 current_page = st.sidebar.radio(
-    "Page",
-    options=[
-        "Threat Dashboard",
-        "Investigate Threats & Remedies",
-        "Threat Intelligence",
-        "MITRE ATT&CK",
-        "MITRE D3FEND",
-        "Model Performance",
-        "AI Security Analyst",
-    ],
+    "Workspace",
+    options=list(APP_PAGES),
+    captions=[f"{group} · {description}" for group, description in APP_PAGES.values()],
     key="app_page",
 )
 compact_nav = st.sidebar.toggle("Compact sidebar", value=False, key="compact_nav")
 show_acknowledged_alerts = st.sidebar.toggle(
     "Show acknowledged alerts", value=True, key="show_acknowledged_alerts"
 )
-st.sidebar.markdown("#### Dashboard sections")
-st.sidebar.markdown(
-    """
-    <nav aria-label="Dashboard sections" class="soc-nav">
-      <a href="#soc-overview">Overview</a>
-      <a href="#soc-global-map">Global Threat Map</a>
-      <a href="#soc-live-monitoring">Live Threat Monitoring*</a>
-      <a href="#soc-anomaly-detection">AI Anomaly Detection</a>
-      <a href="#soc-pytorch">PyTorch Model Training</a>
-      <a href="#soc-investigation">Threat Investigation</a>
-      <a href="#soc-traffic-analysis">Network Traffic Analysis</a>
-      <a href="#soc-model-performance">Model Performance</a>
-      <a href="#soc-reports">Reports &amp; Export</a>
-      <a href="#soc-settings">Settings</a>
-    </nav>
-    <small>*Uploaded dataset alerts; not live telemetry.</small>
-    """,
-    unsafe_allow_html=True,
-)
+# Section links only exist on the Threat Dashboard; elsewhere they would be dead.
+if current_page == "Threat Dashboard":
+    st.sidebar.markdown("#### Dashboard sections")
+    st.sidebar.markdown(
+        """
+        <nav aria-label="Dashboard sections" class="soc-nav">
+          <a href="#soc-overview">Overview</a>
+          <a href="#soc-global-map">Global Threat Map</a>
+          <a href="#soc-live-monitoring">Live Threat Monitoring*</a>
+          <a href="#soc-anomaly-detection">AI Anomaly Detection</a>
+          <a href="#soc-pytorch">PyTorch Model Training</a>
+          <a href="#soc-investigation">Threat Investigation</a>
+          <a href="#soc-traffic-analysis">Network Traffic Analysis</a>
+          <a href="#soc-model-performance">Model Performance</a>
+          <a href="#soc-reports">Reports &amp; Export</a>
+          <a href="#soc-settings">Settings</a>
+        </nav>
+        <small>*Uploaded dataset alerts; not live telemetry.</small>
+        """,
+        unsafe_allow_html=True,
+    )
 if compact_nav:
     st.markdown(
         """<style>
@@ -2570,6 +2610,8 @@ if uploaded_file is None:
         render_model_performance_page(None)
     elif current_page == "AI Security Analyst":
         render_ai_analyst_page(None)
+    elif current_page == "Security Overview":
+        render_security_overview_page(None, None, None)
     elif current_page == "Investigate Threats & Remedies":
         st.title("Threat investigation & remedies", icon=":material/manage_search:")
         st.info(
@@ -2646,6 +2688,12 @@ if current_page in ("MITRE ATT&CK", "MITRE D3FEND"):
 
 if current_page == "AI Security Analyst":
     render_ai_analyst_page(analyst_context(df, uploaded_file.name))
+    st.stop()
+
+if current_page == "Security Overview":
+    render_security_overview_page(
+        df, analyst_context(df, uploaded_file.name), data_coverage(df)
+    )
     st.stop()
 
 if current_page == "Model Performance":

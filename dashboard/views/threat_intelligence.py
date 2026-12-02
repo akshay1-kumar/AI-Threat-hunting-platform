@@ -18,7 +18,8 @@ from src.threat_intelligence import (
     parse_indicator,
 )
 from src.threat_intelligence.cache import ThreatIntelStore
-from src.threat_intelligence.service import default_providers
+from src.threat_intelligence.service import default_providers, summarize_history
+import plotly.express as px
 
 
 MAX_BATCH = 25
@@ -46,6 +47,33 @@ def _service() -> ThreatIntelService:
     return ThreatIntelService(
         providers, store=store, watchlist=st.session_state.get("cti_watchlist", {})
     )
+
+
+INTEL_VERDICT_COLORS = {
+    "malicious": "#FF3158", "suspicious": "#F97316", "not_flagged": "#38BDF8", "unknown": "#64748B",
+}
+
+
+def render_intel_statistics(history_rows: list[dict], *, key: str) -> None:
+    """Bar chart of checked indicators by aggregate verdict."""
+    counts = summarize_history(history_rows)
+    if not counts:
+        st.info("No threat-intelligence lookups recorded yet.")
+        return
+    frame = pd.DataFrame(
+        [{"verdict": name, "indicators": counts.get(name, 0)} for name in INTEL_VERDICT_COLORS]
+    )
+    figure = px.bar(
+        frame, x="verdict", y="indicators", color="verdict",
+        color_discrete_map=INTEL_VERDICT_COLORS,
+        labels={"verdict": "Aggregate verdict (latest per source)", "indicators": "Indicators checked"},
+    )
+    figure.update_layout(
+        height=260, showlegend=False, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
+    )
+    st.plotly_chart(figure, width="stretch", key=key)
+    st.caption("'unknown' means no source had data for the indicator; it is not a malicious finding.")
 
 
 def _estimated_seconds(service: ThreatIntelService, count: int, allow_external: bool) -> float:
@@ -272,6 +300,7 @@ def render_threat_intelligence_page(dataset: pd.DataFrame | None) -> None:
         if history.empty:
             st.info("No lookups recorded yet.")
         else:
+            render_intel_statistics(history.to_dict("records"), key="cti_statistics_chart")
             st.dataframe(history, hide_index=True, width="stretch", height=280)
         audit = [
             event for event in read_audit_events(limit=500)

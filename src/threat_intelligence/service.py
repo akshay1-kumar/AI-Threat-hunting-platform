@@ -19,6 +19,7 @@ from typing import Callable, Iterable
 from src.audit_log import DEFAULT_AUDIT_PATH, write_audit_event
 from src.threat_intelligence.abuseipdb_client import AbuseIPDBClient
 from src.threat_intelligence.base import (
+    VERDICT_RANK,
     BaseProvider,
     Indicator,
     ReputationResult,
@@ -54,6 +55,29 @@ class Enrichment:
         for provider, result in by_provider.items():
             row[provider] = result.verdict.value + (" (cached)" if result.from_cache else "")
         return row
+
+
+def summarize_history(rows: list[dict]) -> dict[str, int]:
+    """Indicators checked, by aggregate verdict (latest answer per provider).
+
+    Uses the same rule as live enrichment: the most severe verdict from a
+    provider that returned data; otherwise "unknown".
+    """
+    latest: dict[tuple[str, str], str] = {}
+    for row in rows:  # rows are newest first
+        latest.setdefault((row["indicator"], row["provider"]), row["verdict"])
+    by_indicator: dict[str, list[Verdict]] = {}
+    for (indicator, _provider), verdict in latest.items():
+        by_indicator.setdefault(indicator, []).append(Verdict(verdict))
+    counts: dict[str, int] = {}
+    for verdicts in by_indicator.values():
+        informative = [
+            verdict for verdict in verdicts
+            if verdict in (Verdict.MALICIOUS, Verdict.SUSPICIOUS, Verdict.NOT_FLAGGED)
+        ]
+        verdict = min(informative, key=VERDICT_RANK.__getitem__) if informative else Verdict.UNKNOWN
+        counts[verdict.value] = counts.get(verdict.value, 0) + 1
+    return counts
 
 
 def default_providers() -> list[BaseProvider]:
