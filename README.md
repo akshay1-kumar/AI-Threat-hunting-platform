@@ -40,6 +40,19 @@ python -m streamlit run dashboard\app.py
 
 Then open the local URL printed by Streamlit and upload a CSV. The source and built assets for the React component are both included; rebuilding requires the Node dependencies above.
 
+## Threat intelligence (optional API keys)
+
+The **Threat Intelligence** page checks IP addresses, domains, URLs, and MD5/SHA-1/SHA-256 hashes against AlienVault OTX, AbuseIPDB, VirusTotal, and a session-local watchlist, and exports results as a STIX 2.1 bundle. Keys are read only from environment variables on the server; set the ones you have before starting Streamlit:
+
+```powershell
+$env:OTX_API_KEY = "<your OTX key>"
+$env:ABUSEIPDB_API_KEY = "<your AbuseIPDB key>"
+$env:VIRUSTOTAL_API_KEY = "<your VirusTotal key>"
+python -m streamlit run dashboard\app.py
+```
+
+External lookups stay off until you enable **Allow lookups to external services** on the page. Private, reserved, and internal indicators are never sent. Results are cached for 24 hours in `results/threat_intel/cti.sqlite3` (override with `THREAT_INTEL_DB_PATH`), and every request sent to a provider is recorded in `results/audit/audit_log.jsonl` (override with `AUDIT_LOG_PATH`). A missing reputation record is shown as *unknown* and is never treated as malicious.
+
 ## Datasets
 
 The app accepts CSV uploads and has explicit binary label mappings for the benchmark families below. Only the tiny synthetic UI sample is included; benchmark CSVs stay local and must be downloaded from their official sources. Read [dataset/README.md](dataset/README.md) for representative files, download links, label notes, attribution, and local evaluation commands.
@@ -57,7 +70,7 @@ Dataset use and redistribution terms are separate from the project source. Follo
 Run the unit tests that do not require downloading external benchmark CSVs:
 
 ```powershell
-python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching
+python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page
 node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 

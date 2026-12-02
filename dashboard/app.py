@@ -40,6 +40,7 @@ from src.soc_visualizations import (
     make_global_threat_map,
 )
 from src.soc_dashboard_queue import select_ranked_events_per_severity
+from dashboard.views.threat_intelligence import render_threat_intelligence_page
 
 
 # =====================================================
@@ -2391,6 +2392,7 @@ current_page = st.sidebar.radio(
     options=[
         "Threat Dashboard",
         "Investigate Threats & Remedies",
+        "Threat Intelligence",
     ],
     key="app_page",
 )
@@ -2457,7 +2459,9 @@ if uploaded_file is None:
 
     clear_detection_state()
 
-    if current_page == "Investigate Threats & Remedies":
+    if current_page == "Threat Intelligence":
+        render_threat_intelligence_page(None)
+    elif current_page == "Investigate Threats & Remedies":
         st.title("Threat investigation & remedies", icon=":material/manage_search:")
         st.info(
             "Upload a CSV and run an analysis from the Threat Dashboard first. "
@@ -2516,6 +2520,11 @@ except Exception as error:
 
     st.error(f"Unable to load dataset: {error}")
 
+    st.stop()
+
+
+if current_page == "Threat Intelligence":
+    render_threat_intelligence_page(df)
     st.stop()
 
 
