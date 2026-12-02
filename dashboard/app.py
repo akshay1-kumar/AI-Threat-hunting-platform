@@ -40,9 +40,12 @@ from src.soc_visualizations import (
     make_global_threat_map,
 )
 from src.soc_dashboard_queue import select_ranked_events_per_severity
+from src.model_comparison import reference_percentiles, signal_strength
+from src.run_registry import save_run
 from dashboard.views.threat_intelligence import render_threat_intelligence_page
 from dashboard.views.mitre_attack import render_mitre_attack_page
 from dashboard.views.mitre_defend import render_mitre_defend_page
+from dashboard.views.model_performance import render_model_performance_page
 
 
 # =====================================================
@@ -1642,6 +1645,13 @@ def render_anomaly_investigation(df, results, benign_reference, label_column, re
         f"Relative anomaly percentile: {selected['anomaly_percentile']:.2f}%. "
         "This ranks unusualness within the uploaded data; it is not an attack probability."
     )
+    reference_percentile = selected.get("reference_percentile")
+    if reference_percentile is not None and pd.notna(reference_percentile):
+        st.caption(
+            f"Detection signal: {selected.get('signal_strength', 'Not available')} · "
+            f"more unusual than {reference_percentile:.2f}% of the model's reference "
+            "traffic. A confidence indicator for triage, not a probability of attack."
+        )
 
     st.markdown("### Network Traffic Details")
     st.dataframe(
@@ -1873,6 +1883,8 @@ def clear_detection_state():
         "soc_alert_popup",
         "threat_report_csv",
         "mitre_mapping_report",
+        "dataset_sha256",
+        "model_agreement",
         "d3fend_techniques",
     ]
 
@@ -2444,6 +2456,7 @@ current_page = st.sidebar.radio(
         "Threat Intelligence",
         "MITRE ATT&CK",
         "MITRE D3FEND",
+        "Model Performance",
     ],
     key="app_page",
 )
@@ -2498,6 +2511,9 @@ st.divider()
 # DATASET UPLOAD
 # =====================================================
 
+if st.session_state.get("model_performance_notice"):
+    st.info(st.session_state.pop("model_performance_notice"), icon=":material/tune:")
+
 st.subheader("Upload network traffic dataset", icon=":material/upload_file:")
 
 uploaded_file = st.file_uploader(
@@ -2516,6 +2532,8 @@ if uploaded_file is None:
         render_mitre_attack_page(None)
     elif current_page == "MITRE D3FEND":
         render_mitre_defend_page(None)
+    elif current_page == "Model Performance":
+        render_model_performance_page(None)
     elif current_page == "Investigate Threats & Remedies":
         st.title("Threat investigation & remedies", icon=":material/manage_search:")
         st.info(
@@ -2552,6 +2570,7 @@ try:
         st.session_state["dataset_fingerprint"] = fingerprint
         with st.status("Reading the uploaded CSV…", expanded=False) as load_status:
             uploaded_file.seek(0)
+            st.session_state["dataset_sha256"] = hashlib.sha256(uploaded_file.getvalue()).hexdigest()
             df = load_csv(uploaded_file)
             missing_value_count = int(df.isna().sum().sum())
             st.session_state["uploaded_dataset"] = df
@@ -2587,6 +2606,18 @@ if current_page in ("MITRE ATT&CK", "MITRE D3FEND"):
         render_mitre_attack_page if current_page == "MITRE ATT&CK" else render_mitre_defend_page
     )
     page_renderer(mitre_context(df))
+    st.stop()
+
+if current_page == "Model Performance":
+    render_model_performance_page(
+        {
+            "results": st.session_state["detection_results"],
+            "info": st.session_state.get("detection_info") or {},
+            "features": st.session_state["detection_features"],
+            "reference_features": st.session_state["benign_reference"],
+        }
+        if "detection_results" in st.session_state else None
+    )
     st.stop()
 
 
@@ -2816,10 +2847,13 @@ st.subheader("Automatic training strategy", icon=":material/model_training:")
 st.info(reference_note)
 
 st.write(f"**Training strategy:** {reference_mode}")
+# Widgets that saved runs can re-apply take their defaults from session
+# state (not value=) so applying settings does not trigger Streamlit's
+# "default value and Session State" conflict warning.
+st.session_state.setdefault("training_row_cap", 50_000)
 training_row_cap = st.select_slider(
     "Maximum reference rows used for model fitting",
     options=[10_000, 25_000, 50_000, 100_000],
-    value=50_000,
     key="training_row_cap",
     help="A deterministic sample caps model fitting time. Every uploaded record is still scored after training.",
 )
@@ -2862,13 +2896,28 @@ detection_model_choice = st.selectbox(
 
 torch_epochs = 12
 torch_reference_percentile = 99.0
+if_contamination = 0.10
+if detection_model_choice == "Isolation Forest":
+    st.session_state.setdefault("if_contamination", 0.10)
+    if_contamination = st.select_slider(
+        "Isolation Forest alert rate (contamination)",
+        options=[0.01, 0.02, 0.05, 0.10, 0.15, 0.20],
+        format_func=lambda value: f"{value:.0%}",
+        key="if_contamination",
+        help=(
+            "Expected share of reference rows treated as anomalous; it sets the "
+            "Isolation Forest cutoff. 10% is the original default. Lower values "
+            "create fewer alerts. This is not an accuracy setting."
+        ),
+    )
 if detection_model_choice == "PyTorch Deep Autoencoder":
     torch_control_columns = st.columns(2)
+    st.session_state.setdefault("torch_detection_epochs", 12)
+    st.session_state.setdefault("torch_detection_percentile", 99.0)
     torch_epochs = torch_control_columns[0].slider(
         "Maximum epochs",
         min_value=5,
         max_value=40,
-        value=12,
         step=5,
         key="torch_detection_epochs",
     )
@@ -2876,7 +2925,6 @@ if detection_model_choice == "PyTorch Deep Autoencoder":
         "Validation reference percentile",
         min_value=90.0,
         max_value=99.9,
-        value=99.0,
         step=0.5,
         key="torch_detection_percentile",
         help="Higher cutoffs create fewer alerts. This is not accuracy or a calibrated probability.",
@@ -2905,10 +2953,15 @@ if st.button(
             ) as detection_status:
                 model = train_detector(
                     reference_features,
-                    contamination=0.10,
+                    contamination=if_contamination,
                     random_state=42,
                     n_estimators=100,
                 )
+                # Reference scores back the "more unusual than X% of the
+                # reference traffic" confidence indicator.
+                reference_scores = predict_anomalies(
+                    model, reference_features, batch_size=50_000
+                )["anomaly_score"].to_numpy()
                 detection_status.write("Model fitted. Scoring every uploaded record in batches…")
                 score_progress = st.progress(0, text="Scoring uploaded traffic · 0%")
                 results = predict_anomalies(
@@ -2983,6 +3036,7 @@ if st.button(
                     )
                 )
                 torch_model.threshold = threshold
+                reference_scores = validation_scores
                 score_progress = st.progress(0, text="Scoring uploaded traffic · 0%")
                 predictions = predict_autoencoder(
                     torch_model,
@@ -3034,6 +3088,12 @@ if st.button(
             results["anomaly_score"],
             results["prediction"] == -1,
         )
+        results["reference_percentile"] = reference_percentiles(
+            results["anomaly_score"].to_numpy(), reference_scores
+        )
+        results["signal_strength"] = [
+            signal_strength(value) for value in results["reference_percentile"]
+        ]
 
         results = results.sort_values(
             "anomaly_score",
@@ -3059,6 +3119,52 @@ if st.button(
             "training_records": len(reference_features),
             "scored_records": len(features),
         }
+        try:
+            run_id = save_run(
+                {
+                    "model": detection_model_choice,
+                    "dashboard_settings": {
+                        "detection_model_choice": detection_model_choice,
+                        "training_row_cap": int(training_row_cap),
+                        "if_contamination": float(if_contamination),
+                        "torch_detection_epochs": int(torch_epochs),
+                        "torch_detection_percentile": float(torch_reference_percentile),
+                    },
+                    "parameters": (
+                        {"contamination": float(if_contamination), "n_estimators": 100, "random_state": 42}
+                        if torch_model is None else {
+                            "max_epochs": int(torch_epochs), "patience": 8, "random_state": 42,
+                            "reference_percentile": float(torch_reference_percentile),
+                            "hidden_dims": list(torch_model.hidden_dims),
+                            "latent_dim": int(torch_model.latent_dim),
+                            "threshold": float(torch_model.threshold),
+                            "validation_split": "GroupShuffleSplit test_size=0.20 random_state=42",
+                        }
+                    ),
+                    "reference": {
+                        "mode": reference_mode,
+                        "label_column": label_column,
+                        "reference_records": int(reference_count),
+                        "fit_rows": int(len(reference_features)),
+                        "sampling": "numpy default_rng(42).choice without replacement when above the cap",
+                    },
+                    "features": list(features.columns),
+                    "dataset": {
+                        "name": uploaded_file.name,
+                        "sha256": st.session_state.get("dataset_sha256"),
+                        "rows": int(len(df)),
+                        "columns": int(len(df.columns)),
+                    },
+                    "results": {
+                        "flagged": int((results["prediction"] == -1).sum()),
+                        "prediction_rate": float((results["prediction"] == -1).mean()),
+                    },
+                },
+                autoencoder=torch_model,
+            )
+            st.session_state["detection_info"]["run_id"] = run_id
+        except Exception as error:
+            st.warning(f"The run configuration could not be saved: {error}")
         if torch_model is not None:
             st.session_state["torch_detection_model"] = torch_model
             st.session_state["torch_training_history"] = torch_history

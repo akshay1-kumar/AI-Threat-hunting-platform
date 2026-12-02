@@ -53,6 +53,13 @@ python -m streamlit run dashboard\app.py
 
 External lookups stay off until you enable **Allow lookups to external services** on the page. Private, reserved, and internal indicators are never sent. Results are cached for 24 hours in `results/threat_intel/cti.sqlite3` (override with `THREAT_INTEL_DB_PATH`), and every request sent to a provider is recorded in `results/audit/audit_log.jsonl` (override with `AUDIT_LOG_PATH`). A missing reputation record is shown as *unknown* and is never treated as malicious.
 
+## Model performance and reproducibility
+
+- **Alert rate:** the Isolation Forest alert rate (contamination) is adjustable on the Threat Dashboard; the default stays at the original 10%.
+- **Confidence indicator:** each scored record gets a *reference percentile* (the share of the model's reference traffic that scored at or below it) and a signal-strength band (Very strong ≥ 99.9%, Strong ≥ 99%, Moderate ≥ 95%, otherwise Weak). This is a triage indicator, not a probability of attack.
+- **Model Performance page:** shows the confidence distribution, held-out results already run, an Isolation Forest vs autoencoder *agreement* comparison (overlap, Jaccard, Spearman rank correlation; no accuracy without labels), and model selection.
+- **Saved runs:** every detection run saves its settings, seeds, reference sampling, features, threshold, dataset SHA-256, and library versions to `models/runs/<run_id>/config.json` (plus autoencoder weights, loaded with PyTorch's weights-only loader). Applying a saved configuration to the same dataset reproduces identical scores. Isolation Forest models are not pickled; they are reproduced by retraining with the recorded settings. Override the folder with `MODEL_RUNS_DIR`.
+
 ## MITRE ATT&CK and D3FEND
 
 The **MITRE ATT&CK** page maps flagged records to techniques only when there is evidence: a recognised dataset attack label (rules and confidence levels in `src/mitre/label_mappings.py`) or a documented traffic pattern (port scanning or repeated authentication attempts, which need source IP and destination port columns). An anomaly score alone is never mapped. The page shows the potentially observed techniques, supporting evidence, an interactive matrix, and a timeline when timestamps exist. The **MITRE D3FEND** page lists MITRE's own countermeasure mappings for those techniques with definitions and implementation guidance; when D3FEND has no mapping (for example T1046), the page says so.
@@ -82,7 +89,7 @@ Dataset use and redistribution terms are separate from the project source. Follo
 Run the unit tests that do not require downloading external benchmark CSVs:
 
 ```powershell
-python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre
+python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre tests.test_model_performance
 node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 
