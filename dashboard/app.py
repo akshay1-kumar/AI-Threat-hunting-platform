@@ -46,6 +46,7 @@ from dashboard.views.threat_intelligence import render_threat_intelligence_page
 from dashboard.views.mitre_attack import render_mitre_attack_page
 from dashboard.views.mitre_defend import render_mitre_defend_page
 from dashboard.views.model_performance import render_model_performance_page
+from dashboard.views.ai_analyst import render_ai_analyst_page
 
 
 # =====================================================
@@ -1842,6 +1843,36 @@ def mitre_context(dataset):
     }
 
 
+def analyst_context(dataset, dataset_name):
+    """Facts the AI analyst may use: the current detection run and its mappings."""
+    results = st.session_state.get("detection_results")
+    if dataset is None or results is None:
+        return None
+    info = dict(st.session_state.get("detection_info") or {})
+    info["dataset_name"] = dataset_name
+    label_column = info.get("label_column")
+    supervised = st.session_state.get("supervised_evaluation")
+    return {
+        "dataset": dataset,
+        "results": results,
+        "info": info,
+        "mitre": mitre_context(dataset),
+        "label_column": label_column,
+        "heldout_accuracy": (
+            f"{supervised['metrics']['accuracy'] * 100:.2f}% on {supervised['testing_records']:,} "
+            "held-out test records (ExtraTrees, supervised)"
+            if supervised else None
+        ),
+        "columns": {
+            "attack_type": find_attack_type_column(dataset, label_column),
+            "source_ip": find_traffic_column(dataset, SOURCE_IP_ALIASES),
+            "destination_ip": find_traffic_column(dataset, DESTINATION_IP_ALIASES),
+            "destination_port": find_traffic_column(dataset, DESTINATION_PORT_ALIASES),
+            "timestamp": find_traffic_column(dataset, TIMESTAMP_ALIASES),
+        },
+    }
+
+
 def clear_detection_state():
     keys = [
         "uploaded_dataset",
@@ -1885,6 +1916,8 @@ def clear_detection_state():
         "mitre_mapping_report",
         "dataset_sha256",
         "model_agreement",
+        "ai_history",
+        "ai_report",
         "d3fend_techniques",
     ]
 
@@ -2457,6 +2490,7 @@ current_page = st.sidebar.radio(
         "MITRE ATT&CK",
         "MITRE D3FEND",
         "Model Performance",
+        "AI Security Analyst",
     ],
     key="app_page",
 )
@@ -2534,6 +2568,8 @@ if uploaded_file is None:
         render_mitre_defend_page(None)
     elif current_page == "Model Performance":
         render_model_performance_page(None)
+    elif current_page == "AI Security Analyst":
+        render_ai_analyst_page(None)
     elif current_page == "Investigate Threats & Remedies":
         st.title("Threat investigation & remedies", icon=":material/manage_search:")
         st.info(
@@ -2606,6 +2642,10 @@ if current_page in ("MITRE ATT&CK", "MITRE D3FEND"):
         render_mitre_attack_page if current_page == "MITRE ATT&CK" else render_mitre_defend_page
     )
     page_renderer(mitre_context(df))
+    st.stop()
+
+if current_page == "AI Security Analyst":
+    render_ai_analyst_page(analyst_context(df, uploaded_file.name))
     st.stop()
 
 if current_page == "Model Performance":

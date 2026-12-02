@@ -31,7 +31,8 @@ FILE_EXTENSIONS = {
 }
 
 _URL_PATTERN = re.compile(r"\b(?:https?|ftp)://[^\s'\"<>]+", re.IGNORECASE)
-_IPV4_PATTERN = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+# A trailing "." is allowed (sentence end); a trailing ".<digit>" is not.
+_IPV4_PATTERN = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)")
 _IPV6_PATTERN = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])")
 _HASH_PATTERN = re.compile(r"\b(?:[A-Fa-f0-9]{64}|[A-Fa-f0-9]{40}|[A-Fa-f0-9]{32})\b")
 _DOMAIN_PATTERN = re.compile(

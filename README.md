@@ -40,6 +40,25 @@ python -m streamlit run dashboard\app.py
 
 Then open the local URL printed by Streamlit and upload a CSV. The source and built assets for the React component are both included; rebuilding requires the Node dependencies above.
 
+## AI security analyst (optional local model)
+
+The **AI Security Analyst** page answers questions about the current detection run, ATT&CK mappings, D3FEND guidance, and threat-intelligence results using a local [Ollama](https://ollama.com) model. Install Ollama, then pull a model:
+
+```powershell
+ollama pull llama3.1:8b
+```
+
+Optional settings: `OLLAMA_MODEL` (default `llama3.1:8b`) and `OLLAMA_HOST` (default `http://127.0.0.1:11434`). Requests go only to a local server unless `OLLAMA_ALLOW_REMOTE=1` is set, so uploaded data stays on the machine.
+
+How answers stay grounded:
+
+- The model sees only evidence items built from this session's results, each with an ID such as `[D3]` that answers must cite. Retrieval uses scikit-learn TF-IDF; no embedding model is downloaded.
+- Dataset values, threat-feed text, and analyst notes are untrusted: instruction-like text (for example "ignore previous instructions") is removed before the model sees it, and the page says when that happened.
+- Each answer is checked for citations that do not exist, IP addresses, ATT&CK/D3FEND IDs, or record numbers that are not in the evidence, and claims of having taken an action. The analyst has no tools and cannot take actions.
+- Every model request is recorded in the audit log (task, model, evidence IDs; not the content).
+
+Without Ollama the page still shows the evidence and offers an evidence-only incident report draft.
+
 ## Threat intelligence (optional API keys)
 
 The **Threat Intelligence** page checks IP addresses, domains, URLs, and MD5/SHA-1/SHA-256 hashes against AlienVault OTX, AbuseIPDB, VirusTotal, and a session-local watchlist, and exports results as a STIX 2.1 bundle. Keys are read only from environment variables on the server; set the ones you have before starting Streamlit:
@@ -89,7 +108,7 @@ Dataset use and redistribution terms are separate from the project source. Follo
 Run the unit tests that do not require downloading external benchmark CSVs:
 
 ```powershell
-python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre tests.test_model_performance
+python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre tests.test_model_performance tests.test_genai
 node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 

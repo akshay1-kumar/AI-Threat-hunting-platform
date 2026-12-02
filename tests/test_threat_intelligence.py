@@ -114,6 +114,9 @@ class IndicatorParsingTests(unittest.TestCase):
         self.assertEqual(values, {"http://c2.bad-site.net/gate.php", "192.168.1.20",
                                   "45.33.32.156", "44d88612fea8a8f36de82e1278abb02f"})
 
+        sentence_end = {item.value for item in extract_indicators("The C2 was 45.33.32.156. Then 1.2.3.4.5 appeared.")}
+        self.assertEqual(sentence_end, {"45.33.32.156"})
+
         frame = pd.DataFrame({
             "Src IP": ["45.33.32.156", "45.33.32.156", "10.0.0.2"],
             "Flow ID": ["10.0.0.2-45.33.32.156-443-51000-6"] * 3,
