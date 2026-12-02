@@ -205,6 +205,21 @@ def normalize_dataset_labels(df, label_column):
     return normalize_labels(df[label_column])
 
 
+def drop_label_like_columns(df):
+    """Remove every recognised label/category column before feature selection.
+
+    Only the detected label column used to be dropped, so a second label-like
+    column (for example a numeric ``Traffic Type`` copy of ``Label``) could be
+    selected as a model feature and leak the answer into held-out metrics.
+    """
+    label_like = [
+        column
+        for column in df.columns
+        if str(column).strip().lower() in LABEL_COLUMNS
+    ]
+    return df.drop(columns=label_like)
+
+
 def group_feature_frame(df):
     """Return traffic fields for split grouping, excluding labels and IDs."""
     excluded_columns = LABEL_COLUMNS | IDENTIFIER_COLUMNS
@@ -372,8 +387,8 @@ def evaluate_model(
     y_test = labels.loc[test_indices]
 
     # Feature selection uses only the training partition.
-    raw_train = df.loc[train_indices].drop(
-        columns=[label_column]
+    raw_train = drop_label_like_columns(
+        df.loc[train_indices].drop(columns=[label_column])
     )
 
     train_features, feature_report = select_features(raw_train)
@@ -545,7 +560,9 @@ def evaluate_torch_autoencoder(
 
     # Fit selection and imputation on benign training records only so attack
     # distributions do not influence the one-class model's preprocessing.
-    raw_train = df.iloc[train_indices].drop(columns=[label_column])
+    raw_train = drop_label_like_columns(
+        df.iloc[train_indices].drop(columns=[label_column])
+    )
     benign_raw_train = raw_train.iloc[y_train == 0]
     if len(benign_raw_train) < 2:
         return {
@@ -726,7 +743,9 @@ def evaluate_supervised_model(df, random_state=42, n_estimators=300):
     y_validation = labels.iloc[validation_indices].to_numpy()
     y_test = labels.iloc[test_indices].to_numpy()
 
-    raw_train = df.iloc[train_indices].drop(columns=[label_column])
+    raw_train = drop_label_like_columns(
+        df.iloc[train_indices].drop(columns=[label_column])
+    )
     train_features, feature_report = select_features(raw_train)
     selected_columns = list(train_features.columns)
     if not selected_columns:

@@ -57,8 +57,8 @@ Dataset use and redistribution terms are separate from the project source. Follo
 Run the unit tests that do not require downloading external benchmark CSVs:
 
 ```powershell
-python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_anomaly_detector tests.test_preprocessor
-node --test tests/test_soc_control_room_sorting.mjs
+python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching
+node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 
 The full CIC-IDS2018 and UNSW-NB15 evaluator commands require their documented local files. For CIC-IDS2018, download the representative flow CSV and generate the evaluator's 100k sample with `python -m tests.create_ids2018_sample` first:

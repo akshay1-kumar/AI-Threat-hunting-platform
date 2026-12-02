@@ -248,9 +248,16 @@ def build_geospatial_threats(
         events["_anomaly_score"] = np.nan
 
     if attack_type_column and attack_type_column in events:
-        events["_event_type"] = events[attack_type_column].astype("string").fillna("Not provided")
+        # Strip like the dashboard's filter options do; otherwise labels with
+        # padding (for example " DoS") never match the selected option.
+        events["_event_type"] = (
+            events[attack_type_column].astype("string").str.strip()
+            .replace("", pd.NA).fillna("Not provided")
+        )
         if attack_type_filter != "All attack types":
-            events = events.loc[events["_event_type"].astype(str) == attack_type_filter]
+            events = events.loc[
+                events["_event_type"].astype(str) == str(attack_type_filter).strip()
+            ]
     else:
         events["_event_type"] = "Not provided"
     if events.empty:

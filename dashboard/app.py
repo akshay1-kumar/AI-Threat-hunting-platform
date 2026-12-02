@@ -18,6 +18,7 @@ from src.feature_selector import select_features
 from src.anomaly_detector import train_detector, predict_anomalies
 from src.explainer import explain_record
 from src.evaluator import (
+    LABEL_COLUMNS as EVALUATOR_LABEL_COLUMNS,
     detect_label_column,
     evaluate_torch_autoencoder,
     evaluate_supervised_model,
@@ -122,6 +123,18 @@ BENIGN_VALUES = {
     "0.0",
 }
 
+GENERIC_LABEL_VALUES = BENIGN_VALUES | {
+    "normal traffic",
+    "1",
+    "1.0",
+    "attack",
+    "malicious",
+    "anomaly",
+    "abnormal",
+    "suspicious",
+    "threat",
+}
+
 ATTACK_TYPE_COLUMNS = (
     "attack_cat",
     "attack category",
@@ -192,7 +205,13 @@ def find_attack_type_column(df, label_column=None):
             return columns_by_name[normalized_candidate]
 
     if label_column is not None and label_column in df.columns:
-        if df[label_column].nunique(dropna=True) > 2:
+        # A two-class label such as BENIGN/PortScan still names the attack.
+        # Only generic binary values (BENIGN/ATTACK, 0/1) lack a category.
+        distinct_values = {
+            str(value).strip().lower()
+            for value in df[label_column].dropna().unique()
+        } - {""}
+        if len(distinct_values) > 2 or not distinct_values <= GENERIC_LABEL_VALUES:
             return label_column
 
     return None
@@ -282,7 +301,7 @@ def render_priority_alert_popup(alert):
             st.rerun()
 
 
-def build_anomaly_flag_reason(selected, deviations, known_patterns):
+def build_anomaly_flag_reason(selected, deviations, known_patterns, reference_is_benign=True):
     model_name = selected.get("model_name", "Isolation Forest")
     if model_name == "PyTorch Deep Autoencoder":
         threshold = selected.get("detection_threshold")
@@ -308,8 +327,9 @@ def build_anomaly_flag_reason(selected, deviations, known_patterns):
             for _, row in top_deviations.iterrows()
         )
         reasons.append(
-            "Largest differences from the benign reference: "
-            f"{feature_summary}."
+            "Largest differences from the "
+            + ("benign reference: " if reference_is_benign else "unlabelled reference data: ")
+            +             f"{feature_summary}."
         )
     if known_patterns:
         pattern_names = ", ".join(item["pattern"] for item in known_patterns)
@@ -768,7 +788,10 @@ def render_alert_monitoring(dataset, results, label_column):
     else:
         acknowledged = st.session_state.setdefault("soc_acknowledged_alert_ids", set())
         fingerprint = st.session_state.get("dataset_fingerprint", "dataset")
-        alert_items = filtered.loc[filtered["_model_severity"].isin(["Critical", "High"])].head(8)
+        # Show the highest-scoring records for whichever severities are
+        # selected; limiting cards to Critical/High left Medium/Low filters
+        # with a match count but an empty list.
+        alert_items = filtered.head(8)
         for record_index, event in alert_items.iterrows():
             alert_id = f"{fingerprint}:{record_index}"
             is_acknowledged = alert_id in acknowledged
@@ -784,7 +807,7 @@ def render_alert_monitoring(dataset, results, label_column):
                 )
                 detail_cols[1].markdown(f"**{event['_event_type']}**")
                 detail_cols[2].markdown(
-                    f"Source: {event[source_column] if source_column else 'Not provided'}"
+                    f"Source: {display_record_value(event[source_column]) if source_column else 'Not provided'}"
                 )
                 detail_cols[3].markdown(
                     f"Score: {float(event['_model_anomaly_score']):.5f}"
@@ -792,9 +815,9 @@ def render_alert_monitoring(dataset, results, label_column):
                 )
                 detail_cols[4].markdown("Acknowledged" if is_acknowledged else "New")
                 if destination_column:
-                    st.caption(f"Destination: {event[destination_column]}")
+                    st.caption(f"Destination: {display_record_value(event[destination_column])}")
                 if timestamp_column:
-                    st.caption(f"Dataset time: {event.get(timestamp_column, 'Not provided')}")
+                    st.caption(f"Dataset time: {display_record_value(event.get(timestamp_column))}")
                 actions = st.columns([1, 1, 5])
                 if actions[0].button("Investigate", key=f"soc_investigate_{record_index}"):
                     st.session_state["investigation_anomaly_record"] = record_index
@@ -848,13 +871,21 @@ def render_model_activity(dataset, results, training_history=None):
         score_data = results[["anomaly_score", "severity"]].copy()
         score_data["anomaly_score"] = pd.to_numeric(score_data["anomaly_score"], errors="coerce")
         score_data = score_data.replace([np.inf, -np.inf], np.nan).dropna(subset=["anomaly_score"])
+        model_names = set(results["model_name"].dropna().astype(str)) if "model_name" in results else set()
+        score_axis_label = (
+            "Mean squared reconstruction error"
+            if model_names == {"PyTorch Deep Autoencoder"}
+            else "Isolation Forest anomaly score"
+            if model_names == {"Isolation Forest"}
+            else "Anomaly score"
+        )
         if not score_data.empty:
             score_fig = px.histogram(
                 score_data, x="anomaly_score", color="severity", nbins=44,
                 barmode="overlay", opacity=.78,
                 color_discrete_map=SEVERITY_COLORS,
                 category_orders={"severity": SEVERITY_ORDER},
-                labels={"anomaly_score": "Anomaly score", "severity": "Triage severity"},
+                labels={"anomaly_score": score_axis_label, "severity": "Triage severity"},
             )
             score_fig.update_layout(
                 height=360, margin={"l": 8, "r": 8, "t": 8, "b": 8},
@@ -995,12 +1026,29 @@ SCATTER_FEATURE_LABELS = {
 }
 
 
+def scatter_feature_key(column):
+    """Normalize names so CIC-style "Flow Bytes/s" matches "flow bytes s"."""
+    return normalize_column_name(str(column).replace("/", " "))
+
+
 def scatter_feature_label(column):
     """Return a concise analyst-facing label for a traffic feature."""
-    normalized = normalize_column_name(column)
+    normalized = scatter_feature_key(column)
     if normalized in SCATTER_FEATURE_LABELS:
         return SCATTER_FEATURE_LABELS[normalized]
     return normalized.replace("fwd", "forward").replace("bwd", "backward").title()
+
+
+def scatter_tickformat(values):
+    """SI ticks for large ranges; plain digits when values stay small.
+
+    The "~s" SI format renders 0.5 as "500m", which reads like millions on a
+    ratio or rate axis, so it is only used once magnitudes reach 1,000.
+    """
+    finite = pd.to_numeric(values, errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+    if not finite.empty and finite.abs().max() >= 1000:
+        return "~s"
+    return ",.4~g"
 
 
 def render_traffic_scatter(
@@ -1018,7 +1066,7 @@ def render_traffic_scatter(
     ]
     recognized_features = [
         column for column in available_features
-        if normalize_column_name(column) in SCATTER_FEATURE_LABELS
+        if scatter_feature_key(column) in SCATTER_FEATURE_LABELS
     ]
     if len(recognized_features) >= 2:
         features = recognized_features
@@ -1050,6 +1098,11 @@ def render_traffic_scatter(
         index=1,
         key=f"{key_prefix}_scatter_y",
     )
+    if x_feature == y_feature:
+        # Selecting one column twice produced a duplicate-column frame and
+        # crashed pd.to_numeric; a feature plotted against itself adds nothing.
+        st.info("Choose two different features for the horizontal and vertical axes.")
+        return
 
     labels = classifications.reindex(feature_frame.index)
     selected_indices = []
@@ -1123,7 +1176,7 @@ def render_traffic_scatter(
     fig.update_xaxes(
         title_text=x_label,
         nticks=5,
-        tickformat="~s",
+        tickformat=scatter_tickformat(plot_data[x_feature]),
         automargin=True,
         showgrid=True,
         gridcolor="rgba(57, 213, 255, .10)",
@@ -1134,7 +1187,7 @@ def render_traffic_scatter(
     fig.update_yaxes(
         title_text=y_label,
         nticks=5,
-        tickformat="~s",
+        tickformat=scatter_tickformat(plot_data[y_feature]),
         automargin=True,
         showgrid=True,
         gridcolor="rgba(57, 213, 255, .10)",
@@ -1315,6 +1368,14 @@ def response_guidance(attack_type):
     """Return cautious triage guidance for a dataset-provided attack label."""
     attack_type = clean_attack_type(attack_type)
     label = attack_type.lower() if attack_type else ""
+    web_attack_guidance = (
+        "Web-attack triage",
+        [
+            "Preserve the request details and correlate them with application and WAF logs.",
+            "Check for successful changes, data access, or errors in the targeted application.",
+            "Patch the affected application and validate input handling if exploitation is confirmed.",
+        ],
+    )
     if label in BENIGN_VALUES:
         return (
             "Possible false positive",
@@ -1333,6 +1394,10 @@ def response_guidance(attack_type):
                 "Preserve flow and packet evidence and monitor service health while controls are applied.",
             ],
         )
+    # CIC-IDS2018 names its XSS attack "Brute Force -XSS"; check injection-style
+    # web attacks before the generic "brute" credential-abuse match.
+    if any(term in label for term in ("xss", "sql", "injection")):
+        return web_attack_guidance
     if any(term in label for term in ("brute", "ssh", "ftp", "password")):
         return (
             "Credential-abuse triage",
@@ -1351,16 +1416,13 @@ def response_guidance(attack_type):
                 "Restrict exposed services through the approved firewall process if the activity is unauthorized.",
             ],
         )
-    if any(term in label for term in ("web", "sql", "xss", "injection")):
-        return (
-            "Web-attack triage",
-            [
-                "Preserve the request details and correlate them with application and WAF logs.",
-                "Check for successful changes, data access, or errors in the targeted application.",
-                "Patch the affected application and validate input handling if exploitation is confirmed.",
-            ],
-        )
-    if any(term in label for term in ("exploit", "shellcode", "worm", "backdoor", "infiltration")):
+    if "web" in label:
+        return web_attack_guidance
+    # "infilteration" is the CIC-IDS2018 spelling of the infiltration class.
+    if any(
+        term in label
+        for term in ("exploit", "shellcode", "worm", "backdoor", "infiltration", "infilteration")
+    ):
         return (
             "Exploit or compromise triage",
             [
@@ -1418,7 +1480,7 @@ def render_response_guidance(attack_type, severity=None):
     )
 
 
-def render_anomaly_investigation(df, results, benign_reference, label_column):
+def render_anomaly_investigation(df, results, benign_reference, label_column, reference_is_benign=True):
     """Render details and response guidance for one flagged anomaly."""
     suspicious = results.loc[results["prediction"] == -1].sort_values(
         "anomaly_score",
@@ -1494,8 +1556,15 @@ def render_anomaly_investigation(df, results, benign_reference, label_column):
 
         st.markdown("### Evidence and Anomaly Signals")
         if not deviations.empty:
+            # Without benign labels the reference is every uploaded row, so it
+            # must not be described as confirmed-benign traffic.
+            reference_description = (
+                "the benign-labelled reference distribution"
+                if reference_is_benign
+                else "the unlabelled reference data (all uploaded records, not confirmed benign)"
+            )
             st.caption(
-                "Features are compared with the benign reference distribution. "
+                f"Features are compared with {reference_description}. "
                 "These deviations are not causal model explanations."
             )
             st.dataframe(
@@ -1506,7 +1575,7 @@ def render_anomaly_investigation(df, results, benign_reference, label_column):
             st.bar_chart(
                 deviations.set_index("feature")["robust_deviation"],
                 color="#ef4444",
-                alt="Features with the largest robust deviation from benign reference traffic.",
+                alt="Features with the largest robust deviation from the model reference traffic.",
             )
         else:
             st.info("No usable numeric feature deviations were available.")
@@ -1524,6 +1593,7 @@ def render_anomaly_investigation(df, results, benign_reference, label_column):
         selected,
         deviations,
         known_patterns,
+        reference_is_benign=reference_is_benign,
     )
     render_investigation_documentation(
         dataset=df,
@@ -1728,7 +1798,21 @@ def cached_label_analysis(df, fingerprint):
     return label_column, supervised_labels, unavailable_reason
 
 
-def cached_feature_selection(df, fingerprint):
+def ground_truth_columns(df, label_column):
+    """Columns that carry labels or dataset attack categories, not traffic."""
+    columns = {}
+    attack_type_column = find_attack_type_column(df, label_column)
+    for column in df.columns:
+        if (
+            column == label_column
+            or column == attack_type_column
+            or str(column).strip().lower() in EVALUATOR_LABEL_COLUMNS
+        ):
+            columns[column] = "Detected label or attack-category column"
+    return columns
+
+
+def cached_feature_selection(df, fingerprint, label_column=None):
     if st.session_state.get("feature_cache_fingerprint") == fingerprint:
         return (
             st.session_state["cached_selected_features"],
@@ -1736,7 +1820,17 @@ def cached_feature_selection(df, fingerprint):
         )
 
     with st.status("Selecting numeric traffic features…", expanded=False) as feature_status:
-        features, report = select_features(df)
+        # The keyword filter misses label names such as "Type" or
+        # "Traffic Type"; a numeric label would otherwise become a model
+        # input and leak ground truth into the anomaly scores.
+        excluded_label_columns = ground_truth_columns(df, label_column)
+        features, report = select_features(df.drop(columns=list(excluded_label_columns)))
+        report["excluded_features"] = {
+            **excluded_label_columns,
+            **report["excluded_features"],
+        }
+        report["excluded_count"] = len(report["excluded_features"])
+        report["total_columns"] = len(df.columns)
         st.session_state["cached_selected_features"] = features
         st.session_state["cached_feature_report"] = report
         st.session_state["feature_cache_fingerprint"] = fingerprint
@@ -2374,6 +2468,10 @@ if current_page == "Investigate Threats & Remedies":
             st.session_state["detection_results"],
             st.session_state.get("benign_reference"),
             (st.session_state.get("detection_info") or {}).get("label_column"),
+            reference_is_benign=(
+                (st.session_state.get("detection_info") or {}).get("reference_mode")
+                == "Benign-labelled reference"
+            ),
         )
 
     else:
@@ -2450,7 +2548,7 @@ elif supervised_unavailable_reason:
 # =====================================================
 
 try:
-    features, feature_report = cached_feature_selection(df, fingerprint)
+    features, feature_report = cached_feature_selection(df, fingerprint, label_column)
 
 except Exception as error:
 
@@ -3022,7 +3120,8 @@ st.markdown(
 st.caption(
     "Severity is a relative triage tier among flagged records: the top 5% by "
     "anomaly score are Critical, the next 20% High, the next 35% Medium, and "
-    "the remainder Low. "
+    "the remainder Low. Records with identical scores share one tier, so tier "
+    "counts can differ from these proportions when many flagged records tie. "
     "It is not a confirmed business-impact rating."
 )
 

@@ -1,4 +1,6 @@
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -21,12 +23,28 @@ EXCLUDED_KEYWORDS = [
 ]
 
 
+# Two-letter keywords are too short for substring matching: "id" matched the
+# CIC "Idle Mean/Std/Max/Min" timing features and "ip" matched UNSW-NB15's
+# "is_sm_ips_ports". Match them as whole tokens, or as the suffix of compact
+# identifier names such as "srcip", "dstip", or "flowid".
+SHORT_KEYWORDS = {"id", "ip"}
+
+
 def is_excluded_column(column_name):
     """Check whether a column is an identifier or target label."""
 
     name = str(column_name).strip().lower()
 
-    return any(keyword in name for keyword in EXCLUDED_KEYWORDS)
+    for keyword in EXCLUDED_KEYWORDS:
+        if keyword in SHORT_KEYWORDS:
+            tokens = re.split(r"[^a-z0-9]+", name)
+            if keyword in tokens or any(
+                token.endswith(keyword) for token in tokens if token
+            ):
+                return True
+        elif keyword in name:
+            return True
+    return False
 
 
 def select_features(df, missing_threshold=0.40):

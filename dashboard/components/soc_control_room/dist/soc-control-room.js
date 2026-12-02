@@ -9838,7 +9838,12 @@ function he(e) {
 	let t = e.parentElement;
 	if (!t) return;
 	let n = t.querySelector("[data-soc-control-room-root]") || t, r = me.get(t);
-	return r || (r = { root: (0, v.createRoot)(n) }, me.set(t, r)), r.root.render(/* @__PURE__ */ (0, x.jsx)(pe, {
+	r || (r = {
+		root: (0, v.createRoot)(n),
+		generation: 0
+	}, me.set(t, r)), r.generation += 1;
+	let i = r.generation;
+	return r.root.render(/* @__PURE__ */ (0, x.jsx)(pe, {
 		data: e.data || {},
 		onInvestigate: (t) => e.setTriggerValue("investigate", {
 			recordId: t.id,
@@ -9846,7 +9851,7 @@ function he(e) {
 		})
 	})), () => {
 		let e = me.get(t);
-		e && (e.root.unmount(), me.delete(t));
+		e === r && e.generation === i && (e.root.unmount(), me.delete(t));
 	};
 }
 export { he as default };

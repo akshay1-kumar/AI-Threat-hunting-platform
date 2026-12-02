@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { filterThreatEvents, sortThreatEvents } from "./threatSorting.js";
+import { createMountRegistry } from "./mountRegistry.js";
 import "./styles.css";
 
 const SEVERITIES = ["Critical", "High", "Medium", "Low"];
@@ -357,31 +358,17 @@ function ThreatConsole({ data, onInvestigate }) {
   );
 }
 
-const roots = new WeakMap();
+const mountConsole = createMountRegistry(createRoot);
 
 export default function mountSocControlRoom(component) {
   const host = component.parentElement;
   if (!host) return undefined;
 
   const mountPoint = host.querySelector("[data-soc-control-room-root]") || host;
-  let mounted = roots.get(host);
-  if (!mounted) {
-    mounted = { root: createRoot(mountPoint) };
-    roots.set(host, mounted);
-  }
-
-  mounted.root.render(
+  return mountConsole(host, mountPoint, (root) => root.render(
     <ThreatConsole
       data={component.data || {}}
       onInvestigate={(event) => component.setTriggerValue("investigate", { recordId: event.id, severity: event.severity })}
     />
-  );
-
-  return () => {
-    const current = roots.get(host);
-    if (current) {
-      current.root.unmount();
-      roots.delete(host);
-    }
-  };
+  ));
 }
