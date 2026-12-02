@@ -1,0 +1,1928 @@
+{
+ "framework": "MITRE D3FEND",
+ "version": "1.6.0",
+ "release_date": "2026-08-31T00:12:00+00:00",
+ "license": "MIT",
+ "attack_to_d3fend": {
+  "T1046": [],
+  "T1071": [
+   {
+    "d3fend_id": "D3-DF",
+    "name": "Decoy File",
+    "tactic": "Deceive",
+    "parent": "Decoy Object",
+    "ontology_id": "d3f:DecoyFile",
+    "relationships": [
+     "Decoy File spoofs File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-APCA",
+    "name": "Application Protocol Command Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ApplicationProtocolCommandAnalysis",
+    "relationships": [
+     "Application Protocol Command Analysis monitors Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Application Protocol Command Analysis monitors Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Application Protocol Command Analysis monitors Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic",
+     "Application Protocol Command Analysis monitors Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CA",
+    "name": "Certificate Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:CertificateAnalysis",
+    "relationships": [
+     "Certificate Analysis analyzes Certificate File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CSPP",
+    "name": "Client-server Payload Profiling",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:Client-serverPayloadProfiling",
+    "relationships": [
+     "Client-server Payload Profiling analyzes Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Client-server Payload Profiling analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Client-server Payload Profiling analyzes Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic",
+     "Client-server Payload Profiling analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-DNSTA",
+    "name": "DNS Traffic Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:DNSTrafficAnalysis",
+    "relationships": [
+     "DNS Traffic Analysis analyzes Outbound Internet DNS Lookup Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-FA",
+    "name": "File Analysis",
+    "tactic": "Detect",
+    "parent": "Defensive Technique",
+    "ontology_id": "d3f:FileAnalysis",
+    "relationships": [
+     "File Analysis analyzes File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-FC",
+    "name": "File Carving",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:FileCarving",
+    "relationships": [
+     "File Carving analyzes File Transfer Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-FIM",
+    "name": "File Integrity Monitoring",
+    "tactic": "Detect",
+    "parent": "Platform Monitoring",
+    "ontology_id": "d3f:FileIntegrityMonitoring",
+    "relationships": [
+     "File Integrity Monitoring analyzes File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTCD",
+    "name": "Network Traffic Community Deviation",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficCommunityDeviation",
+    "relationships": [
+     "Network Traffic Community Deviation analyzes Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Network Traffic Community Deviation analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Network Traffic Community Deviation analyzes Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic",
+     "Network Traffic Community Deviation analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTSA",
+    "name": "Network Traffic Signature Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficSignatureAnalysis",
+    "relationships": [
+     "Network Traffic Signature Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Network Traffic Signature Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Network Traffic Signature Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic",
+     "Network Traffic Signature Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PHDURA",
+    "name": "Per Host Download-Upload Ratio Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:PerHostDownload-UploadRatioAnalysis",
+    "relationships": [
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic",
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PMAD",
+    "name": "Protocol Metadata Anomaly Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ProtocolMetadataAnomalyDetection",
+    "relationships": [
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic",
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RPA",
+    "name": "Relay Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RelayPatternAnalysis",
+    "relationships": [
+     "Relay Pattern Analysis analyzes Outbound Internet Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Relay Pattern Analysis analyzes Outbound Internet Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic",
+     "Relay Pattern Analysis analyzes Outbound Internet Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic",
+     "Relay Pattern Analysis analyzes Outbound Internet Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RTSD",
+    "name": "Remote Terminal Session Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RemoteTerminalSessionDetection",
+    "relationships": [
+     "Remote Terminal Session Detection analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Web Traffic",
+     "Remote Terminal Session Detection analyzes Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Remote Terminal Session Detection analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Remote Terminal Session Detection analyzes Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-UGLPA",
+    "name": "User Geolocation Logon Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:UserGeolocationLogonPatternAnalysis",
+    "relationships": [
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic",
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-FEV",
+    "name": "File Eviction",
+    "tactic": "Evict",
+    "parent": "Object Eviction",
+    "ontology_id": "d3f:FileEviction",
+    "relationships": [
+     "File Eviction deletes File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-FE",
+    "name": "File Encryption",
+    "tactic": "Harden",
+    "parent": "Platform Hardening",
+    "ontology_id": "d3f:FileEncryption",
+    "relationships": [
+     "File Encryption encrypts File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CF",
+    "name": "Content Filtering",
+    "tactic": "Isolate",
+    "parent": "Defensive Technique",
+    "ontology_id": "d3f:ContentFiltering",
+    "relationships": [
+     "Content Filtering filters File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CM",
+    "name": "Content Modification",
+    "tactic": "Isolate",
+    "parent": "Content Filtering",
+    "ontology_id": "d3f:ContentModification",
+    "relationships": [
+     "Content Modification modifies File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CQ",
+    "name": "Content Quarantine",
+    "tactic": "Isolate",
+    "parent": "Content Filtering",
+    "ontology_id": "d3f:ContentQuarantine",
+    "relationships": [
+     "Content Quarantine quarantines File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-DNSAL",
+    "name": "DNS Allowlisting",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:DNSAllowlisting",
+    "relationships": [
+     "DNS Allowlisting blocks Outbound Internet DNS Lookup Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-DNSDL",
+    "name": "DNS Denylisting",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:DNSDenylisting",
+    "relationships": [
+     "DNS Denylisting blocks DNS Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-FRDDL",
+    "name": "Forward Resolution Domain Denylisting",
+    "tactic": "Isolate",
+    "parent": "DNS Denylisting",
+    "ontology_id": "d3f:ForwardResolutionDomainDenylisting",
+    "relationships": [
+     "Forward Resolution Domain Denylisting blocks Outbound Internet DNS Lookup Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-LFP",
+    "name": "Local File Permissions",
+    "tactic": "Isolate",
+    "parent": "Access Policy Administration",
+    "ontology_id": "d3f:LocalFilePermissions",
+    "relationships": [
+     "Local File Permissions restricts File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTF",
+    "name": "Network Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:NetworkTrafficFiltering",
+    "relationships": [
+     "Network Traffic Filtering filters Network Traffic; Application Layer Protocol produces Outbound Internet Web Traffic",
+     "Network Traffic Filtering filters Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Network Traffic Filtering filters Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Network Traffic Filtering filters Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-OTF",
+    "name": "Outbound Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Traffic Filtering",
+    "ontology_id": "d3f:OutboundTrafficFiltering",
+    "relationships": [
+     "Outbound Traffic Filtering filters Outbound Network Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic",
+     "Outbound Traffic Filtering filters Outbound Network Traffic; Application Layer Protocol produces Outbound Internet Network Traffic",
+     "Outbound Traffic Filtering filters Outbound Network Traffic; Application Layer Protocol produces Outbound Internet File Transfer Traffic",
+     "Outbound Traffic Filtering filters Outbound Network Traffic; Application Layer Protocol produces Outbound Internet Mail Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RFAM",
+    "name": "Remote File Access Mediation",
+    "tactic": "Isolate",
+    "parent": "Network Resource Access Mediation",
+    "ontology_id": "d3f:RemoteFileAccessMediation",
+    "relationships": [
+     "Remote File Access Mediation isolates File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RRID",
+    "name": "Reverse Resolution IP Denylisting",
+    "tactic": "Isolate",
+    "parent": "DNS Denylisting",
+    "ontology_id": "d3f:ReverseResolutionIPDenylisting",
+    "relationships": [
+     "Reverse Resolution IP Denylisting blocks Outbound Internet DNS Lookup Traffic; Application Layer Protocol produces Outbound Internet DNS Lookup Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RF",
+    "name": "Restore File",
+    "tactic": "Restore",
+    "parent": "Restore Object",
+    "ontology_id": "d3f:RestoreFile",
+    "relationships": [
+     "Restore File restores File; Application Layer Protocol may-transfer Certificate File"
+    ]
+   }
+  ],
+  "T1110": [
+   {
+    "d3fend_id": "D3-DUC",
+    "name": "Decoy User Credential",
+    "tactic": "Deceive",
+    "parent": "Decoy Object",
+    "ontology_id": "d3f:DecoyUserCredential",
+    "relationships": [
+     "Decoy User Credential spoofs Credential; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-AEM",
+    "name": "Application Exception Monitoring",
+    "tactic": "Detect",
+    "parent": "Application Performance Monitoring",
+    "ontology_id": "d3f:ApplicationExceptionMonitoring",
+    "relationships": [
+     "Application Exception Monitoring monitors Log; Brute Force modifies Authentication Log"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ANAA",
+    "name": "Administrative Network Activity Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:AdministrativeNetworkActivityAnalysis",
+    "relationships": [
+     "Administrative Network Activity Analysis analyzes Intranet Administrative Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-APCA",
+    "name": "Application Protocol Command Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ApplicationProtocolCommandAnalysis",
+    "relationships": [
+     "Application Protocol Command Analysis monitors Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CAA",
+    "name": "Connection Attempt Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ConnectionAttemptAnalysis",
+    "relationships": [
+     "Connection Attempt Analysis analyzes Intranet Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CCSA",
+    "name": "Credential Compromise Scope Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:CredentialCompromiseScopeAnalysis",
+    "relationships": [
+     "Credential Compromise Scope Analysis analyzes Credential; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CSPP",
+    "name": "Client-server Payload Profiling",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:Client-serverPayloadProfiling",
+    "relationships": [
+     "Client-server Payload Profiling analyzes Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTCD",
+    "name": "Network Traffic Community Deviation",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficCommunityDeviation",
+    "relationships": [
+     "Network Traffic Community Deviation analyzes Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTSA",
+    "name": "Network Traffic Signature Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficSignatureAnalysis",
+    "relationships": [
+     "Network Traffic Signature Analysis analyzes Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-OPM",
+    "name": "Operational Process Monitoring",
+    "tactic": "Detect",
+    "parent": "Platform Monitoring",
+    "ontology_id": "d3f:OperationalProcessMonitoring",
+    "relationships": [
+     "Operational Process Monitoring monitors Event Log; Brute Force modifies Authentication Log"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PHDURA",
+    "name": "Per Host Download-Upload Ratio Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:PerHostDownload-UploadRatioAnalysis",
+    "relationships": [
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PMAD",
+    "name": "Protocol Metadata Anomaly Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ProtocolMetadataAnomalyDetection",
+    "relationships": [
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RTSD",
+    "name": "Remote Terminal Session Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RemoteTerminalSessionDetection",
+    "relationships": [
+     "Remote Terminal Session Detection analyzes Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-UGLPA",
+    "name": "User Geolocation Logon Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:UserGeolocationLogonPatternAnalysis",
+    "relationships": [
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ANCI",
+    "name": "Authentication Cache Invalidation",
+    "tactic": "Evict",
+    "parent": "Credential Eviction",
+    "ontology_id": "d3f:AuthenticationCacheInvalidation",
+    "relationships": [
+     "Authentication Cache Invalidation deletes Credential; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CR",
+    "name": "Credential Revocation",
+    "tactic": "Evict",
+    "parent": "Credential Eviction",
+    "ontology_id": "d3f:CredentialRevocation",
+    "relationships": [
+     "Credential Revocation deletes Credential; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CDP",
+    "name": "Change Default Password",
+    "tactic": "Harden",
+    "parent": "Strong Password Policy",
+    "ontology_id": "d3f:ChangeDefaultPassword",
+    "relationships": [
+     "Change Default Password strengthens Password; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CH",
+    "name": "Credential Hardening",
+    "tactic": "Harden",
+    "parent": "Defensive Technique",
+    "ontology_id": "d3f:CredentialHardening",
+    "relationships": [
+     "Credential Hardening hardens Credential; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CRO",
+    "name": "Credential Rotation",
+    "tactic": "Harden",
+    "parent": "Credential Hardening",
+    "ontology_id": "d3f:CredentialRotation",
+    "relationships": [
+     "Credential Rotation regenerates Credential; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-MFA",
+    "name": "Multi-factor Authentication",
+    "tactic": "Harden",
+    "parent": "Agent Authentication",
+    "ontology_id": "d3f:Multi-factorAuthentication",
+    "relationships": [
+     "Multi-factor Authentication uses Credential; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-OTP",
+    "name": "One-time Password",
+    "tactic": "Harden",
+    "parent": "Password Rotation",
+    "ontology_id": "d3f:One-timePassword",
+    "relationships": [
+     "One-time Password use-limits Password; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PR",
+    "name": "Password Rotation",
+    "tactic": "Harden",
+    "parent": "Credential Rotation",
+    "ontology_id": "d3f:PasswordRotation",
+    "relationships": [
+     "Password Rotation regenerates Password; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PWA",
+    "name": "Password Authentication",
+    "tactic": "Harden",
+    "parent": "Agent Authentication",
+    "ontology_id": "d3f:PasswordAuthentication",
+    "relationships": [
+     "Password Authentication uses Password; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-SPP",
+    "name": "Strong Password Policy",
+    "tactic": "Harden",
+    "parent": "Credential Hardening",
+    "ontology_id": "d3f:StrongPasswordPolicy",
+    "relationships": [
+     "Strong Password Policy strengthens Password; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CTS",
+    "name": "Credential Transmission Scoping",
+    "tactic": "Isolate",
+    "parent": "Access Mediation",
+    "ontology_id": "d3f:CredentialTransmissionScoping",
+    "relationships": [
+     "Credential Transmission Scoping isolates Credential; Brute Force accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTF",
+    "name": "Network Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:NetworkTrafficFiltering",
+    "relationships": [
+     "Network Traffic Filtering filters Network Traffic; Brute Force may-create Intranet Administrative Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RIC",
+    "name": "Reissue Credential",
+    "tactic": "Restore",
+    "parent": "Restore Access",
+    "ontology_id": "d3f:ReissueCredential",
+    "relationships": [
+     "Reissue Credential restores Credential; Brute Force accesses Password"
+    ]
+   }
+  ],
+  "T1110.001": [
+   {
+    "d3fend_id": "D3-DUC",
+    "name": "Decoy User Credential",
+    "tactic": "Deceive",
+    "parent": "Decoy Object",
+    "ontology_id": "d3f:DecoyUserCredential",
+    "relationships": [
+     "Decoy User Credential spoofs Credential; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-AEM",
+    "name": "Application Exception Monitoring",
+    "tactic": "Detect",
+    "parent": "Application Performance Monitoring",
+    "ontology_id": "d3f:ApplicationExceptionMonitoring",
+    "relationships": [
+     "Application Exception Monitoring monitors Log; Password Guessing modifies Authentication Log"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CCSA",
+    "name": "Credential Compromise Scope Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:CredentialCompromiseScopeAnalysis",
+    "relationships": [
+     "Credential Compromise Scope Analysis analyzes Credential; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-OPM",
+    "name": "Operational Process Monitoring",
+    "tactic": "Detect",
+    "parent": "Platform Monitoring",
+    "ontology_id": "d3f:OperationalProcessMonitoring",
+    "relationships": [
+     "Operational Process Monitoring monitors Event Log; Password Guessing modifies Authentication Log"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ANCI",
+    "name": "Authentication Cache Invalidation",
+    "tactic": "Evict",
+    "parent": "Credential Eviction",
+    "ontology_id": "d3f:AuthenticationCacheInvalidation",
+    "relationships": [
+     "Authentication Cache Invalidation deletes Credential; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CR",
+    "name": "Credential Revocation",
+    "tactic": "Evict",
+    "parent": "Credential Eviction",
+    "ontology_id": "d3f:CredentialRevocation",
+    "relationships": [
+     "Credential Revocation deletes Credential; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CDP",
+    "name": "Change Default Password",
+    "tactic": "Harden",
+    "parent": "Strong Password Policy",
+    "ontology_id": "d3f:ChangeDefaultPassword",
+    "relationships": [
+     "Change Default Password strengthens Password; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CH",
+    "name": "Credential Hardening",
+    "tactic": "Harden",
+    "parent": "Defensive Technique",
+    "ontology_id": "d3f:CredentialHardening",
+    "relationships": [
+     "Credential Hardening hardens Credential; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CRO",
+    "name": "Credential Rotation",
+    "tactic": "Harden",
+    "parent": "Credential Hardening",
+    "ontology_id": "d3f:CredentialRotation",
+    "relationships": [
+     "Credential Rotation regenerates Credential; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-MFA",
+    "name": "Multi-factor Authentication",
+    "tactic": "Harden",
+    "parent": "Agent Authentication",
+    "ontology_id": "d3f:Multi-factorAuthentication",
+    "relationships": [
+     "Multi-factor Authentication uses Credential; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-OTP",
+    "name": "One-time Password",
+    "tactic": "Harden",
+    "parent": "Password Rotation",
+    "ontology_id": "d3f:One-timePassword",
+    "relationships": [
+     "One-time Password use-limits Password; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PR",
+    "name": "Password Rotation",
+    "tactic": "Harden",
+    "parent": "Credential Rotation",
+    "ontology_id": "d3f:PasswordRotation",
+    "relationships": [
+     "Password Rotation regenerates Password; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PWA",
+    "name": "Password Authentication",
+    "tactic": "Harden",
+    "parent": "Agent Authentication",
+    "ontology_id": "d3f:PasswordAuthentication",
+    "relationships": [
+     "Password Authentication uses Password; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-SPP",
+    "name": "Strong Password Policy",
+    "tactic": "Harden",
+    "parent": "Credential Hardening",
+    "ontology_id": "d3f:StrongPasswordPolicy",
+    "relationships": [
+     "Strong Password Policy strengthens Password; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CTS",
+    "name": "Credential Transmission Scoping",
+    "tactic": "Isolate",
+    "parent": "Access Mediation",
+    "ontology_id": "d3f:CredentialTransmissionScoping",
+    "relationships": [
+     "Credential Transmission Scoping isolates Credential; Password Guessing accesses Password"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RIC",
+    "name": "Reissue Credential",
+    "tactic": "Restore",
+    "parent": "Restore Access",
+    "ontology_id": "d3f:ReissueCredential",
+    "relationships": [
+     "Reissue Credential restores Credential; Password Guessing accesses Password"
+    ]
+   }
+  ],
+  "T1190": [
+   {
+    "d3fend_id": "D3-APCA",
+    "name": "Application Protocol Command Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ApplicationProtocolCommandAnalysis",
+    "relationships": [
+     "Application Protocol Command Analysis monitors Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CSPP",
+    "name": "Client-server Payload Profiling",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:Client-serverPayloadProfiling",
+    "relationships": [
+     "Client-server Payload Profiling analyzes Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-DQSA",
+    "name": "Database Query String Analysis",
+    "tactic": "Detect",
+    "parent": "Process Analysis",
+    "ontology_id": "d3f:DatabaseQueryStringAnalysis",
+    "relationships": [
+     "Database Query String Analysis analyzes Database Query; Exploit Public-Facing Application injects Database Query"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ISVA",
+    "name": "Inbound Session Volume Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:InboundSessionVolumeAnalysis",
+    "relationships": [
+     "Inbound Session Volume Analysis analyzes Inbound Internet Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTCD",
+    "name": "Network Traffic Community Deviation",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficCommunityDeviation",
+    "relationships": [
+     "Network Traffic Community Deviation analyzes Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTSA",
+    "name": "Network Traffic Signature Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficSignatureAnalysis",
+    "relationships": [
+     "Network Traffic Signature Analysis analyzes Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PHDURA",
+    "name": "Per Host Download-Upload Ratio Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:PerHostDownload-UploadRatioAnalysis",
+    "relationships": [
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PMAD",
+    "name": "Protocol Metadata Anomaly Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ProtocolMetadataAnomalyDetection",
+    "relationships": [
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RTSD",
+    "name": "Remote Terminal Session Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RemoteTerminalSessionDetection",
+    "relationships": [
+     "Remote Terminal Session Detection analyzes Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-UGLPA",
+    "name": "User Geolocation Logon Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:UserGeolocationLogonPatternAnalysis",
+    "relationships": [
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PSEP",
+    "name": "Process Segment Execution Prevention",
+    "tactic": "Harden",
+    "parent": "Application Hardening",
+    "ontology_id": "d3f:ProcessSegmentExecutionPrevention",
+    "relationships": [
+     "Process Segment Execution Prevention neutralizes Process Segment; Exploit Public-Facing Application modifies Process Segment"
+    ]
+   },
+   {
+    "d3fend_id": "D3-SAOR",
+    "name": "Segment Address Offset Randomization",
+    "tactic": "Harden",
+    "parent": "Application Hardening",
+    "ontology_id": "d3f:SegmentAddressOffsetRandomization",
+    "relationships": [
+     "Segment Address Offset Randomization obfuscates Process Segment; Exploit Public-Facing Application modifies Process Segment"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ITF",
+    "name": "Inbound Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Traffic Filtering",
+    "ontology_id": "d3f:InboundTrafficFiltering",
+    "relationships": [
+     "Inbound Traffic Filtering filters Inbound Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTF",
+    "name": "Network Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:NetworkTrafficFiltering",
+    "relationships": [
+     "Network Traffic Filtering filters Network Traffic; Exploit Public-Facing Application produces Inbound Internet Network Traffic"
+    ]
+   }
+  ],
+  "T1210": [
+   {
+    "d3fend_id": "D3-APCA",
+    "name": "Application Protocol Command Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ApplicationProtocolCommandAnalysis",
+    "relationships": [
+     "Application Protocol Command Analysis monitors Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CAA",
+    "name": "Connection Attempt Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ConnectionAttemptAnalysis",
+    "relationships": [
+     "Connection Attempt Analysis analyzes Intranet Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CSPP",
+    "name": "Client-server Payload Profiling",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:Client-serverPayloadProfiling",
+    "relationships": [
+     "Client-server Payload Profiling analyzes Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-MBT",
+    "name": "Memory Boundary Tracking",
+    "tactic": "Detect",
+    "parent": "Operating System Monitoring",
+    "ontology_id": "d3f:MemoryBoundaryTracking",
+    "relationships": [
+     "Memory Boundary Tracking analyzes Process Code Segment; Exploitation of Remote Services may-modify Process Code Segment"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTCD",
+    "name": "Network Traffic Community Deviation",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficCommunityDeviation",
+    "relationships": [
+     "Network Traffic Community Deviation analyzes Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTSA",
+    "name": "Network Traffic Signature Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficSignatureAnalysis",
+    "relationships": [
+     "Network Traffic Signature Analysis analyzes Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PCSV",
+    "name": "Process Code Segment Verification",
+    "tactic": "Detect",
+    "parent": "Process Analysis",
+    "ontology_id": "d3f:ProcessCodeSegmentVerification",
+    "relationships": [
+     "Process Code Segment Verification verifies Process Code Segment; Exploitation of Remote Services may-modify Process Code Segment"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PHDURA",
+    "name": "Per Host Download-Upload Ratio Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:PerHostDownload-UploadRatioAnalysis",
+    "relationships": [
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PMAD",
+    "name": "Protocol Metadata Anomaly Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ProtocolMetadataAnomalyDetection",
+    "relationships": [
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RTSD",
+    "name": "Remote Terminal Session Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RemoteTerminalSessionDetection",
+    "relationships": [
+     "Remote Terminal Session Detection analyzes Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-SSC",
+    "name": "Shadow Stack Comparisons",
+    "tactic": "Detect",
+    "parent": "Process Analysis",
+    "ontology_id": "d3f:ShadowStackComparisons",
+    "relationships": [
+     "Shadow Stack Comparisons analyzes Stack Frame; Exploitation of Remote Services may-modify Stack Frame"
+    ]
+   },
+   {
+    "d3fend_id": "D3-UGLPA",
+    "name": "User Geolocation Logon Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:UserGeolocationLogonPatternAnalysis",
+    "relationships": [
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PSEP",
+    "name": "Process Segment Execution Prevention",
+    "tactic": "Harden",
+    "parent": "Application Hardening",
+    "ontology_id": "d3f:ProcessSegmentExecutionPrevention",
+    "relationships": [
+     "Process Segment Execution Prevention neutralizes Process Segment; Exploitation of Remote Services may-modify Process Code Segment",
+     "Process Segment Execution Prevention neutralizes Process Segment; Exploitation of Remote Services may-modify Process Segment"
+    ]
+   },
+   {
+    "d3fend_id": "D3-SAOR",
+    "name": "Segment Address Offset Randomization",
+    "tactic": "Harden",
+    "parent": "Application Hardening",
+    "ontology_id": "d3f:SegmentAddressOffsetRandomization",
+    "relationships": [
+     "Segment Address Offset Randomization obfuscates Process Segment; Exploitation of Remote Services may-modify Process Code Segment",
+     "Segment Address Offset Randomization obfuscates Process Segment; Exploitation of Remote Services may-modify Process Segment"
+    ]
+   },
+   {
+    "d3fend_id": "D3-SFCV",
+    "name": "Stack Frame Canary Validation",
+    "tactic": "Harden",
+    "parent": "Application Hardening",
+    "ontology_id": "d3f:StackFrameCanaryValidation",
+    "relationships": [
+     "Stack Frame Canary Validation validates Stack Frame; Exploitation of Remote Services may-modify Stack Frame"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTF",
+    "name": "Network Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:NetworkTrafficFiltering",
+    "relationships": [
+     "Network Traffic Filtering filters Network Traffic; Exploitation of Remote Services produces Intranet Network Traffic"
+    ]
+   }
+  ],
+  "T1498": [
+   {
+    "d3fend_id": "D3-APCA",
+    "name": "Application Protocol Command Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ApplicationProtocolCommandAnalysis",
+    "relationships": [
+     "Application Protocol Command Analysis monitors Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic",
+     "Application Protocol Command Analysis monitors Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CSPP",
+    "name": "Client-server Payload Profiling",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:Client-serverPayloadProfiling",
+    "relationships": [
+     "Client-server Payload Profiling analyzes Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic",
+     "Client-server Payload Profiling analyzes Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ISVA",
+    "name": "Inbound Session Volume Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:InboundSessionVolumeAnalysis",
+    "relationships": [
+     "Inbound Session Volume Analysis analyzes Inbound Internet Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic",
+     "Inbound Session Volume Analysis analyzes Inbound Internet Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTCD",
+    "name": "Network Traffic Community Deviation",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficCommunityDeviation",
+    "relationships": [
+     "Network Traffic Community Deviation analyzes Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic",
+     "Network Traffic Community Deviation analyzes Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTSA",
+    "name": "Network Traffic Signature Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficSignatureAnalysis",
+    "relationships": [
+     "Network Traffic Signature Analysis analyzes Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic",
+     "Network Traffic Signature Analysis analyzes Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PHDURA",
+    "name": "Per Host Download-Upload Ratio Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:PerHostDownload-UploadRatioAnalysis",
+    "relationships": [
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic",
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PMAD",
+    "name": "Protocol Metadata Anomaly Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ProtocolMetadataAnomalyDetection",
+    "relationships": [
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic",
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RTSD",
+    "name": "Remote Terminal Session Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RemoteTerminalSessionDetection",
+    "relationships": [
+     "Remote Terminal Session Detection analyzes Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic",
+     "Remote Terminal Session Detection analyzes Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-UGLPA",
+    "name": "User Geolocation Logon Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:UserGeolocationLogonPatternAnalysis",
+    "relationships": [
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic",
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ITF",
+    "name": "Inbound Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Traffic Filtering",
+    "ontology_id": "d3f:InboundTrafficFiltering",
+    "relationships": [
+     "Inbound Traffic Filtering filters Inbound Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic",
+     "Inbound Traffic Filtering filters Inbound Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTF",
+    "name": "Network Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:NetworkTrafficFiltering",
+    "relationships": [
+     "Network Traffic Filtering filters Network Traffic; Network Denial of Service produces Inbound Internet Network Traffic",
+     "Network Traffic Filtering filters Network Traffic; Network Denial of Service creates Inbound Internet Network Traffic"
+    ]
+   }
+  ],
+  "T1498.001": [
+   {
+    "d3fend_id": "D3-APCA",
+    "name": "Application Protocol Command Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ApplicationProtocolCommandAnalysis",
+    "relationships": [
+     "Application Protocol Command Analysis monitors Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CSPP",
+    "name": "Client-server Payload Profiling",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:Client-serverPayloadProfiling",
+    "relationships": [
+     "Client-server Payload Profiling analyzes Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ISVA",
+    "name": "Inbound Session Volume Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:InboundSessionVolumeAnalysis",
+    "relationships": [
+     "Inbound Session Volume Analysis analyzes Inbound Internet Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTCD",
+    "name": "Network Traffic Community Deviation",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficCommunityDeviation",
+    "relationships": [
+     "Network Traffic Community Deviation analyzes Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTSA",
+    "name": "Network Traffic Signature Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficSignatureAnalysis",
+    "relationships": [
+     "Network Traffic Signature Analysis analyzes Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PHDURA",
+    "name": "Per Host Download-Upload Ratio Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:PerHostDownload-UploadRatioAnalysis",
+    "relationships": [
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PMAD",
+    "name": "Protocol Metadata Anomaly Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ProtocolMetadataAnomalyDetection",
+    "relationships": [
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RTSD",
+    "name": "Remote Terminal Session Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RemoteTerminalSessionDetection",
+    "relationships": [
+     "Remote Terminal Session Detection analyzes Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-UGLPA",
+    "name": "User Geolocation Logon Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:UserGeolocationLogonPatternAnalysis",
+    "relationships": [
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ITF",
+    "name": "Inbound Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Traffic Filtering",
+    "ontology_id": "d3f:InboundTrafficFiltering",
+    "relationships": [
+     "Inbound Traffic Filtering filters Inbound Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTF",
+    "name": "Network Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:NetworkTrafficFiltering",
+    "relationships": [
+     "Network Traffic Filtering filters Network Traffic; Direct Network Flood creates Inbound Internet Network Traffic"
+    ]
+   }
+  ],
+  "T1499": [
+   {
+    "d3fend_id": "D3-APCA",
+    "name": "Application Protocol Command Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ApplicationProtocolCommandAnalysis",
+    "relationships": [
+     "Application Protocol Command Analysis monitors Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CSPP",
+    "name": "Client-server Payload Profiling",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:Client-serverPayloadProfiling",
+    "relationships": [
+     "Client-server Payload Profiling analyzes Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ISVA",
+    "name": "Inbound Session Volume Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:InboundSessionVolumeAnalysis",
+    "relationships": [
+     "Inbound Session Volume Analysis analyzes Inbound Internet Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTCD",
+    "name": "Network Traffic Community Deviation",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficCommunityDeviation",
+    "relationships": [
+     "Network Traffic Community Deviation analyzes Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTSA",
+    "name": "Network Traffic Signature Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficSignatureAnalysis",
+    "relationships": [
+     "Network Traffic Signature Analysis analyzes Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PHDURA",
+    "name": "Per Host Download-Upload Ratio Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:PerHostDownload-UploadRatioAnalysis",
+    "relationships": [
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PMAD",
+    "name": "Protocol Metadata Anomaly Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ProtocolMetadataAnomalyDetection",
+    "relationships": [
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RTSD",
+    "name": "Remote Terminal Session Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RemoteTerminalSessionDetection",
+    "relationships": [
+     "Remote Terminal Session Detection analyzes Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-UGLPA",
+    "name": "User Geolocation Logon Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:UserGeolocationLogonPatternAnalysis",
+    "relationships": [
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ITF",
+    "name": "Inbound Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Traffic Filtering",
+    "ontology_id": "d3f:InboundTrafficFiltering",
+    "relationships": [
+     "Inbound Traffic Filtering filters Inbound Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTF",
+    "name": "Network Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:NetworkTrafficFiltering",
+    "relationships": [
+     "Network Traffic Filtering filters Network Traffic; Endpoint Denial of Service produces Inbound Internet Network Traffic"
+    ]
+   }
+  ],
+  "T1499.002": [
+   {
+    "d3fend_id": "D3-APCA",
+    "name": "Application Protocol Command Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ApplicationProtocolCommandAnalysis",
+    "relationships": [
+     "Application Protocol Command Analysis monitors Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-CSPP",
+    "name": "Client-server Payload Profiling",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:Client-serverPayloadProfiling",
+    "relationships": [
+     "Client-server Payload Profiling analyzes Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ISVA",
+    "name": "Inbound Session Volume Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:InboundSessionVolumeAnalysis",
+    "relationships": [
+     "Inbound Session Volume Analysis analyzes Inbound Internet Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTCD",
+    "name": "Network Traffic Community Deviation",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficCommunityDeviation",
+    "relationships": [
+     "Network Traffic Community Deviation analyzes Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTSA",
+    "name": "Network Traffic Signature Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:NetworkTrafficSignatureAnalysis",
+    "relationships": [
+     "Network Traffic Signature Analysis analyzes Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PHDURA",
+    "name": "Per Host Download-Upload Ratio Analysis",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:PerHostDownload-UploadRatioAnalysis",
+    "relationships": [
+     "Per Host Download-Upload Ratio Analysis analyzes Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-PMAD",
+    "name": "Protocol Metadata Anomaly Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:ProtocolMetadataAnomalyDetection",
+    "relationships": [
+     "Protocol Metadata Anomaly Detection analyzes Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-RTSD",
+    "name": "Remote Terminal Session Detection",
+    "tactic": "Detect",
+    "parent": "Network Traffic Analysis",
+    "ontology_id": "d3f:RemoteTerminalSessionDetection",
+    "relationships": [
+     "Remote Terminal Session Detection analyzes Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-UGLPA",
+    "name": "User Geolocation Logon Pattern Analysis",
+    "tactic": "Detect",
+    "parent": "User Behavior Analysis",
+    "ontology_id": "d3f:UserGeolocationLogonPatternAnalysis",
+    "relationships": [
+     "User Geolocation Logon Pattern Analysis analyzes Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-ITF",
+    "name": "Inbound Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Traffic Filtering",
+    "ontology_id": "d3f:InboundTrafficFiltering",
+    "relationships": [
+     "Inbound Traffic Filtering filters Inbound Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   },
+   {
+    "d3fend_id": "D3-NTF",
+    "name": "Network Traffic Filtering",
+    "tactic": "Isolate",
+    "parent": "Network Isolation",
+    "ontology_id": "d3f:NetworkTrafficFiltering",
+    "relationships": [
+     "Network Traffic Filtering filters Network Traffic; Service Exhaustion Flood produces Inbound Internet Network Traffic"
+    ]
+   }
+  ],
+  "T1595.002": []
+ },
+ "techniques": {
+  "d3f:AdministrativeNetworkActivityAnalysis": {
+   "d3fend_id": "D3-ANAA",
+   "name": "Administrative Network Activity Analysis",
+   "definition": "Detection of unauthorized use of administrative network protocols by analyzing network activity against a baseline.",
+   "guidance": "## How it works\nNetwork protocols such as RDP, IPMI, SSH, SNMP, VNC, MOSH, NX, TeamViewer, SPICE, PCoIP, and others are used by system administrators to remotely manage servers. Defenders monitor administrative network activity to determine if the use of remote protocols is malicious. Attackers can abuse administrative protocols and leverage them for initial access to various endpoints. For example, an attacker with valid credentials will remotely SSH or RDP into a server and attempt to blend in with existing traffic from system administrators. By monitoring the traffic activity, it is possible to detect when the protocols are behaving differently from a known baseline of system administration activity.\n\n## Considerations\n* Administrative traffic can be encrypted, making network protocol analysis a challenge\n* False alarms can be mitigated by integration with inventory management systems",
+   "url": "https://d3fend.mitre.org/technique/d3f:AdministrativeNetworkActivityAnalysis/"
+  },
+  "d3f:ApplicationExceptionMonitoring": {
+   "d3fend_id": "D3-AEM",
+   "name": "Application Exception Monitoring",
+   "definition": "Monitoring the failures of system counters and timers.",
+   "guidance": "## How it works\nMonitoring timer and counter failures or exceedances can reveal issues with the program or platform, and is important for both safety and security. It may also help identify tampering or malicious activity affecting the device or the processes it controls.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ApplicationExceptionMonitoring/"
+  },
+  "d3f:ApplicationProtocolCommandAnalysis": {
+   "d3fend_id": "D3-APCA",
+   "name": "Application Protocol Command Analysis",
+   "definition": "Analyzing application protocol level remote commands to detect unauthorized activity.",
+   "guidance": "## How it works\nThis technique requires the ability to parse application layer protocols to understand the commands being sent to a remote service. Signature-based or statistical analysis may be employed to identify unauthorized commands being sent. These commands can be observed by monitoring network traffic or application logs.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ApplicationProtocolCommandAnalysis/"
+  },
+  "d3f:AuthenticationCacheInvalidation": {
+   "d3fend_id": "D3-ANCI",
+   "name": "Authentication Cache Invalidation",
+   "definition": "Removing tokens or credentials from an authentication cache to prevent further user associated account accesses.",
+   "guidance": "## How it works\nApplications can locally cache user authentication credentials for certain server connections. An application may attempt to use the cached credential for a connection. If the cached credentials exist then the user will not be typically prompted for new credentials.\n\n\n## Considerations\nAre these cached credentials only on the local host? Can they be persisted to the remote server?\n\n## Examples\nWindows Credential Management API",
+   "url": "https://d3fend.mitre.org/technique/d3f:AuthenticationCacheInvalidation/"
+  },
+  "d3f:CertificateAnalysis": {
+   "d3fend_id": "D3-CA",
+   "name": "Certificate Analysis",
+   "definition": "Analyzing Public Key Infrastructure certificates to detect if they have been misconfigured or spoofed using both network traffic, certificate fields and third-party logs.",
+   "guidance": "## How it works\nCertificate Analysis ensures that the data elements of the certificate are current and anchored in a known trust model. Certificate authorities, revocation lists, and third-party secure logs are used in the analysis. Analysis includes detection of server impersonation, phishing domains, and forged certificates.\n\nTLS certificates are designed to expire to ensure that the cryptographic keys are forced to be changed on a regular basis. The certificates in the trust path also expire and can cause a break in the trust chain. This means that even if a server certificate is updated correctly, intermediate certificates can expire and the trust chain is not maintained. This can cause services to become unavailable.",
+   "url": "https://d3fend.mitre.org/technique/d3f:CertificateAnalysis/"
+  },
+  "d3f:ChangeDefaultPassword": {
+   "d3fend_id": "D3-CDP",
+   "name": "Change Default Password",
+   "definition": "Changing the default password means replacing the factory-set credentials with a strong, unique password before the device is deployed, preventing unauthorized access.",
+   "guidance": "## How it works\nChange the default password as soon as a new device is received. The default credentials are normally documented in an instruction manual that is either packaged with the device, published online through official means, or published online through unofficial means.\n\n## Considerations\n* These should be changed before a device is brought online so that an adversary cannot take advantage of these default credentials.\n* Strong and complex passwords are preferred if the technology allows.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ChangeDefaultPassword/"
+  },
+  "d3f:Client-serverPayloadProfiling": {
+   "d3fend_id": "D3-CSPP",
+   "name": "Client-server Payload Profiling",
+   "definition": "Comparing client-server request and response payloads to a baseline profile to identify outliers.",
+   "guidance": "## How it works\nProfiling request and response payloads across multiple clients to a single server to develop a baseline of their characteristics. May take into account request/response sizes, entropy, frequency, and rhythm. Finally, identify outliers as they may indicate a malicious payload delivery and subsequent server exploitation.\n\n\n## Considerations\n* Collecting metrics to establish a profile can be challenging since user behavior can change easily.\n* Employees may work different hours or inconsistent schedules which will cause false positives.\n* Collection of network activity to generate metrics is a computationally intensive process.\n* Users may log into different workstations which may cause false positives.",
+   "url": "https://d3fend.mitre.org/technique/d3f:Client-serverPayloadProfiling/"
+  },
+  "d3f:ConnectionAttemptAnalysis": {
+   "d3fend_id": "D3-CAA",
+   "name": "Connection Attempt Analysis",
+   "definition": "Analyzing failed connections in a network to detect unauthorized activity.",
+   "guidance": "## How it works\nConnection Attempt Analysis in multiple ways.\n\n### Monitoring traffic to unallocated IP space\nOne approach looks for failed connection attempts against unallocated IP space. First, network traffic is captured to map out the network to identify network assets as well as unallocated IP space. The map is then used to determine if connection attempts are being made to the unallocated IP space.\n\n### Monitoring for sequentially transmitted traffic\nAnother approach passively inspects network traffic with application protocol analyzers observing network activity characteristics such as volume of packets sent/ received, TCP session attributes, and connection information between hosts (start time, source/destination host, services, etc.). Then using pattern matching to identify traffic which appears to be probing for network hosts.\n\n## Considerations\n\n* Implementations that rely on analysis of unallocated IP address space increase in their complexity with network size and decentralized network infrastructure.\n* Inventory of unallocated IP space should be continuously updated to mitigate the risk of false positives.\n* IPv6 also introduces challenges including IPv6 traffic bypassing IPv4 specific protection systems (ex. firewalls and IDS) and complexity in managing both IPv6 and IPv4 addresses.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ConnectionAttemptAnalysis/"
+  },
+  "d3f:ContentFiltering": {
+   "d3fend_id": "D3-CF",
+   "name": "Content Filtering",
+   "definition": "Content Filtering techniques aid in the process of analyzing an input file for malicious or erroneous content and outputting a sanitized version.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:ContentFiltering/"
+  },
+  "d3f:ContentModification": {
+   "d3fend_id": "D3-CM",
+   "name": "Content Modification",
+   "definition": "Modify content that does not comply with policy.",
+   "guidance": "## How it works\n\nWhen content is found to not comply with it's content policy, it may be transformed to a safer state by modifying it.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ContentModification/"
+  },
+  "d3f:ContentQuarantine": {
+   "d3fend_id": "D3-CQ",
+   "name": "Content Quarantine",
+   "definition": "Transfer content that does not comply with policy to a quarantine zone.",
+   "guidance": "## How it works\n\nQuarantining serves as a protective measure to isolate potentially harmful files or elements until they can be safely analyzed or processed.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ContentQuarantine/"
+  },
+  "d3f:CredentialCompromiseScopeAnalysis": {
+   "d3fend_id": "D3-CCSA",
+   "name": "Credential Compromise Scope Analysis",
+   "definition": "Determining which credentials may have been compromised by analyzing the user logon history of a particular system.",
+   "guidance": "## How it works\n\n#### Memory\nCredentials may be stored in memory for a variety of reasons; on Windows, they may be stored in lsass.exe.  Once a credential dumper like mimikatz runs and dumps the memory of lsass.exe, the credentials of every account logged on since boot are potentially compromised.\nWhen such an event occurs, this analytic will give the forensic context to identify compromised users. Those users could potentially be used in later events for additional logons.\n\n\n#### Hard disk\nOperating System may cache a certain number of credentials onto the hard disk to use as a source of truth if it cannot contact the credential server.  In many versions of Microsoft Windows, the 10 most recent are cached by default; this setting can be changed in the Microsoft Management Console's Local Security Policy: ```Computer Configuration -> Windows Settings -> Local Policy -> Security Options -> Interactive Logon: Number of previous logons to cache -> 0```  Here we are not concerned with the alteration of the credentials but the fact that they might be read.  If the attacker has physical access to the machine they are unlikely to be stopped from reading files on the filesystem.\n\"In the event that the domain controller is unavailable Windows will check the last password hashes that has been cached in order to authenticate the user with the system. These password hashes are cached in the following registry setting:\nHKEY_LOCAL_MACHINE\\SECURITY\\Cache\nMimikatz can retrieve these hashes \u2026",
+   "url": "https://d3fend.mitre.org/technique/d3f:CredentialCompromiseScopeAnalysis/"
+  },
+  "d3f:CredentialHardening": {
+   "d3fend_id": "D3-CH",
+   "name": "Credential Hardening",
+   "definition": "Credential Hardening techniques modify system or network properties in order to protect system or network/domain credentials.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:CredentialHardening/"
+  },
+  "d3f:CredentialRevocation": {
+   "d3fend_id": "D3-CR",
+   "name": "Credential Revocation",
+   "definition": "Deleting a set of credentials permanently to prevent them from being used to authenticate.",
+   "guidance": "## How it works\n\nManagement servers with enterprise policies for account management provide the ability remove permissions, accounts, or credentials. Compromised credentials should be revoked to prevent further malicious activity.",
+   "url": "https://d3fend.mitre.org/technique/d3f:CredentialRevocation/"
+  },
+  "d3f:CredentialRotation": {
+   "d3fend_id": "D3-CRO",
+   "name": "Credential Rotation",
+   "definition": "Credential rotation is a security procedure in which authentication credentials, such as passwords, API keys, or certificates, are regularly changed or replaced to minimize the risk of unauthorized access.",
+   "guidance": "## How it works\n\nCredentials can be systematically changed at predetermined intervals or based on specific events.  Credentials such as user passwords may be rotated manually, but it is increasingly common to use an automated system to manage rotation of enterprise passwords, certificates and keys.\n\n## Considerations\n\n- Rotation of credentials must be managed carefully to avoid inadvertent service interruption\n- Management servers with enterprise policies for account management provide the ability to change or reset passwords for accounts. Some organizations rotate credentials periodically to limit the risk of stolen credentials.\n- When responding to an incident, severity of compromise should be considered to determine what credentials to what accounts should be regenerated\n- If proactively rotating credentials periodically, several factors should be considered to determine the frequency. Also introduces some risk including promoting the creation of weak passwords and poor storage practices for employees and presents challenges in proper tracking.",
+   "url": "https://d3fend.mitre.org/technique/d3f:CredentialRotation/"
+  },
+  "d3f:CredentialTransmissionScoping": {
+   "d3fend_id": "D3-CTS",
+   "name": "Credential Transmission Scoping",
+   "definition": "Limiting the transmission of a credential to a scoped set of relying parties.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:CredentialTransmissionScoping/"
+  },
+  "d3f:DNSAllowlisting": {
+   "d3fend_id": "D3-DNSAL",
+   "name": "DNS Allowlisting",
+   "definition": "Permitting only approved domains and their subdomains to be resolved.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:DNSAllowlisting/"
+  },
+  "d3f:DNSDenylisting": {
+   "d3fend_id": "D3-DNSDL",
+   "name": "DNS Denylisting",
+   "definition": "Blocking DNS Network Traffic based on criteria such as IP address, domain name, or DNS query type.",
+   "guidance": "## How it works\nRules are implemented that filter DNS queries using criteria such as:\n- Client subnet\n- Type of network protocol used in query\n- Fully qualified domain name (FQDN) of record in the query\n- DNS Server IP address that received the DNS request\n- Type of DNS record being queried\n- Time of day the query is received\n- Size of the response\n\nFor example, a DNS policy can be created for blocking DNS queries for FQDNs that have been identified as unauthorized.\n\n## Considerations\n- Implementation considerations for DNS filtering policies to avoid over-blocking or under-blocking domains.\n- Continuous maintenance of unauthorized domain lists is needed to keep up to date with possible site content changes.\n- File sharing or content delivery networks may require other filtering techniques that are more fine-grained (URL blocking).\n- Access to malicious websites or other network resources directly by IP instead of by DNS record, or after alteration of local DNS hosts file, may not result in DNS network traffic.",
+   "url": "https://d3fend.mitre.org/technique/d3f:DNSDenylisting/"
+  },
+  "d3f:DNSTrafficAnalysis": {
+   "d3fend_id": "D3-DNSTA",
+   "name": "DNS Traffic Analysis",
+   "definition": "Analysis of domain name metadata, including name and DNS records, to determine whether the domain is likely to resolve to an undesirable host.",
+   "guidance": "## How it works\nThis technique can be accomplished in a number of ways.\n\n* One example analytic determines whether or not a domain name was generated with an algorithm. Domain generation algorithms (DGAs) are sometimes used to create a domain name automatically  that will resolve to C2 infrastructure, without directly coding the domains in question into the malicious code.\n* Another method analyzes information about domains that have been visited, including whether a domain name is longer than a common length,  if a dynamic DNS domain was visited, if a fast-flux domain was visited, and if a recently created domain was visited. These factors are used to develop a score and if that score is over a certain threshold, an alert is generated.\n* Collected malware samples can be executed in a virtual environment to identify network domains that are connected to during execution. The network domains are then generated into signatures to identity bad domains for other hosts.\n\nThis technique does not check for content hosted at the domain.\n\n## Considerations\n\n* DNS produces a large amount of traffic which can be resource-intensive to analyze in real time.\n* If a server is compromised, for example, as part of a watering hole attack, but the DNS information pointing to that server is not altered, this technique would not catch such an incident.",
+   "url": "https://d3fend.mitre.org/technique/d3f:DNSTrafficAnalysis/"
+  },
+  "d3f:DatabaseQueryStringAnalysis": {
+   "d3fend_id": "D3-DQSA",
+   "name": "Database Query String Analysis",
+   "definition": "Analyzing database queries to detect [SQL Injection](https://capec.mitre.org/data/definitions/66.html).",
+   "guidance": "## How it works\n\nSome implementations use software hooks to intercept function calls related to database query operations. Other implementations might intercept or collect network traffic. The database query string is then extracted and analyzed with various methods, for example:\n* Detecting specific administrative SQL commands\n* Anomalous sequences of commands when compared to a statistical baseline.\n* Anomalous commands for a given user role.\n\n## Considerations\n\nSome capabilities sanitize queries before permitting them to be transmitted to the database. This incurs risks such altering data in an undesired way or breaking application functionality.",
+   "url": "https://d3fend.mitre.org/technique/d3f:DatabaseQueryStringAnalysis/"
+  },
+  "d3f:DecoyFile": {
+   "d3fend_id": "D3-DF",
+   "name": "Decoy File",
+   "definition": "A file created for the purposes of deceiving an adversary.",
+   "guidance": "## How it works\nThe decoy file is made available as a local or network resource. Accesses to the file may be monitored. The files may be configurations, documents, executables, or other file types.\n\n\n## Considerations\nProperties of the file such as cryptographic checksums, file creation date, file modified date, file size, file owner etc may be modified to improve the credibility of the file.\n\n## Example\n* A CSV file with decoy user credentials is placed on a system. The system or network is then monitored to detect any accesses to the decoy files.",
+   "url": "https://d3fend.mitre.org/technique/d3f:DecoyFile/"
+  },
+  "d3f:DecoyUserCredential": {
+   "d3fend_id": "D3-DUC",
+   "name": "Decoy User Credential",
+   "definition": "A Credential created for the purpose of deceiving an adversary.",
+   "guidance": "## How it works\nA detection analytic is developed to determine when a user uses decoy credentials. Subsequent actions by that user may be monitored or controlled by the defender.\n\nA credential may be:\n * Domain username and password\n * Local system username and password\n\n## Considerations\n* Decoy credentials should be integrated with a larger decoy environment to ensure that when decoy credentials are compromised, the credentials are used to interact with a decoy asset that is being monitored.\n* Continuous maintenance and updates are needed to ensure the legitimacy of the larger decoy environment and specifically the assets that utilize the decoy credentials.",
+   "url": "https://d3fend.mitre.org/technique/d3f:DecoyUserCredential/"
+  },
+  "d3f:FileAnalysis": {
+   "d3fend_id": "D3-FA",
+   "name": "File Analysis",
+   "definition": "File Analysis is an analytic process to determine a file's status. For example: virus, trojan, benign, malicious, trusted, unauthorized, sensitive, etc.",
+   "guidance": "## Technique Overview\nSome techniques use file signatures or file metadata to compare against historical collections of malware. Files may also be compared against a source of ground truth such as cryptographic signatures. Examining files for potential malware using pattern matching against file contents/file behavior. Binary code may be dissembled and analyzed for predictive malware behavior, such as API call signatures. Analysis might occur within a protected environment such as a sandbox or live system.",
+   "url": "https://d3fend.mitre.org/technique/d3f:FileAnalysis/"
+  },
+  "d3f:FileCarving": {
+   "d3fend_id": "D3-FC",
+   "name": "File Carving",
+   "definition": "Identifying and extracting files from network application protocols through the use of network stream reassembly software.",
+   "guidance": "## How it works\nProtocol stream reassembly software recreates a directional byte stream by analyzing captured network packets. Once the stream is reassembled pattern matching is applied to determine if it contains a file of interest. Files of interest range from executable, archive, or document file formats. Once the file is captured, it is then processed with standard File Analysis Techniques. Example network protocols include HTTP, SMTP, FTP, HTTP/2, and TLS/HTTP/Dropbox.\n\n## Considerations\n- This is an error prone process due to the intricacies of network protocols and network packet capture.  For example reassembly may be done in real-time or streaming fashion, or packets may be written to disk, then bulk processed.  The packets may arrive out of order, with fragmentation, duplicates, or re-transmissions.  The reassembly software must compensate for the imperfect packet stream in order to recreate the well formed file which was transmitted.\n- File type identification can be a difficult process which can be exploited by adversaries.",
+   "url": "https://d3fend.mitre.org/technique/d3f:FileCarving/"
+  },
+  "d3f:FileEncryption": {
+   "d3fend_id": "D3-FE",
+   "name": "File Encryption",
+   "definition": "Encrypting a file using a cryptographic key.",
+   "guidance": "## How it Works\nFiles are encrypted using either a single key for both encryption and decryption or separate keys. Single key encryption is symmetric encryption and using two key distinct keys is asymmetric encryption.\n\n### Symmetric Cryptography\nSymmetric encryption uses the same cryptographic key for both the encryption and decryption a file. Managing keys at scale sometimes uses asymmetric key exchange. Protocols such as RSA or Diffie-Hellman can be used to share the symmetric cryptographic key with the others.\n\n### Asymmetric Cryptography\nAsymmetric encryption is typically accomplished using public and private key certificates based on the X.509 standard. Files are encrypted using the public key and decrypted using their private key. Asymmetric encryption is typically slower than symmetric encryption and not widely used for large file encryption, but is popular for key wrapping, key exchanges, and digital signatures.\n\n## Considerations\n- Continuous monitoring must be carried out to ensure private keys are not compromised and the certificate authority (CA) is trusted.\n- Transfer of private keys between multiple devices must be performed securely.",
+   "url": "https://d3fend.mitre.org/technique/d3f:FileEncryption/"
+  },
+  "d3f:FileEviction": {
+   "d3fend_id": "D3-FEV",
+   "name": "File Eviction",
+   "definition": "File eviction techniques delete files from system storage.",
+   "guidance": "## How it works\n\nAdversaries may place files or programs into a computer's file system to perform malicious actions. As part of the eviction process, these files and programs should be removed to prevent further compromise or reinfection. Examples of malicious types of files are malware which is directly harmful and content files with the intent to deceive users (e.g., phishing.)\n\nOn Windows systems, antivirus (AV) software should be used to safely and permanently remove malicious files. AV software may first quarantine a suspected malicious file, which is the process of moving a file from its original location to a new location and makes changes so that it cannot be executed. Users can then verify that the file is not benign and then permanently delete it.\n\n## Considerations\n\nWhen it is determined that a file should be removed for security purposes, the organization--or systems implementing an organization's policies--may determine that the file should not simply be deleted from the enterprise's mission systems, but be quarantined to a secure system by an approved mechanism, so as to allow follow-up investigation by security staff.\n\nOn Windows systems, deleting a file in File Explorer does not permanently delete a file - it sends it to the Recycle Bin instead. The Recycle Bin must be emptied, or alternative steps must be performed to remove files completely. Even then, in some cases the data may persist in disk, so data shredder tools may be needed to completely wipe a file\u2026",
+   "url": "https://d3fend.mitre.org/technique/d3f:FileEviction/"
+  },
+  "d3f:FileIntegrityMonitoring": {
+   "d3fend_id": "D3-FIM",
+   "name": "File Integrity Monitoring",
+   "definition": "Detecting any suspicious changes to files in a computer system.",
+   "guidance": "## How it Works\nThere are a number of tools in Windows and Unix that can monitor specific files in a system and generate alerts if any artifacts have been created, modified, or removed. They accomplish this by comparing the current artifacts to a previous snapshot.\n\nUnix - Unix systems have a file integrity checker tool called tripwire. Tripwire first initializes a database that serves as a basis for comparison and can then scan the system to compare the state of the current file system against the initial baseline database. Additionally, users can define policies that specify potential violations.\n\nWindows - In Microsoft Azure, file integrity monitoring can be enabled which can track file and registry key creation, removals, and modifications of specific files.\n\n## Considerations\nFiles can change constantly due to the non-static nature of a computer system. File Integrity Monitoring works best when pointed at a narrow scope of critical files to limit the number of unnecessary files that may be modified over the course of normal use. The accuracy and precision of defined policies also affect the efficacy of this technique.",
+   "url": "https://d3fend.mitre.org/technique/d3f:FileIntegrityMonitoring/"
+  },
+  "d3f:ForwardResolutionDomainDenylisting": {
+   "d3fend_id": "D3-FRDDL",
+   "name": "Forward Resolution Domain Denylisting",
+   "definition": "Blocking a lookup based on the query's domain name value.",
+   "guidance": "## How it works\n\nPolicies are created that filter DNS queries using fully qualified domain name (FQDN) of record in the query. A DNS policy can be created for blocking DNS queries from FQDNs that have been identified as unauthorized.\n\n## Considerations\n\nContinuous maintenance of unauthorized domain lists is needed to keep up to date as updates occur.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ForwardResolutionDomainDenylisting/"
+  },
+  "d3f:InboundSessionVolumeAnalysis": {
+   "d3fend_id": "D3-ISVA",
+   "name": "Inbound Session Volume Analysis",
+   "definition": "Analyzing inbound network session or connection attempt volume.",
+   "guidance": "## How it works\nNetwork appliances are configured to alert on certain packets that typically are involved in DoS attacks. Typical packets include ICMP packets and SYN requests that are commonly used to flood networks. A sampling period is used to define a time window in which collected counts of the identified packets can be measured. If the collected number of packets exceeds a predefined limit then an alert is generated.\n\n## Considerations\nScalability as volume of attacks increase; single servers may not have the memory and storage resources to handle high volumes of network traffic.",
+   "url": "https://d3fend.mitre.org/technique/d3f:InboundSessionVolumeAnalysis/"
+  },
+  "d3f:InboundTrafficFiltering": {
+   "d3fend_id": "D3-ITF",
+   "name": "Inbound Traffic Filtering",
+   "definition": "Restricting network traffic originating from untrusted networks destined towards a private host or enclave.",
+   "guidance": "## How it works\nInbound Traffic, in this context, is network traffic originating from an untrusted network towards a private host or enclave.\nFor example:\n\n* An untrusted network host connecting to a internal commercial portal, shopping.example.com\n* An external mail server connecting to an internal mail server, mail.example.com\n\nFiltering policies are developed by administrators to meet business requirements and limit connectivity. These policies are implemented on edge devices such as firewalls, routers, and intrusion prevention systems. Examples of filters:\n\n* Blocking incoming traffic from spoofed internally facing IP addresses\n* Blocking specific ports and services from establishing connections\n* Limiting specific IP ranges from connecting to the network\n* Dynamic inbound filtering (Hole punching, STUN, NAT-T)\n\n## Considerations\n* Business requirements typically drive the development of filtering rulesets\n* Protocols using non-standard ports may circumvent filtering technology, which does not detect application protocol based on traffic content\n\n## Implementations\n* OpenWRT (Embedded)\n* Netfilter (Linux)\n* Windows Firewall\n* pf(BSD)",
+   "url": "https://d3fend.mitre.org/technique/d3f:InboundTrafficFiltering/"
+  },
+  "d3f:LocalFilePermissions": {
+   "d3fend_id": "D3-LFP",
+   "name": "Local File Permissions",
+   "definition": "Local file permissions is the systematic process of defining, implementing, and managing access control policies that dictate user permissions for accessing files on a local system through the configuration of operating system functionality.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:LocalFilePermissions/"
+  },
+  "d3f:MemoryBoundaryTracking": {
+   "d3fend_id": "D3-MBT",
+   "name": "Memory Boundary Tracking",
+   "definition": "Analyzing a call stack for return addresses which point to unexpected  memory locations.",
+   "guidance": "## How it works\nThis technique monitors for indicators of whether a return address is outside memory previously allocated for an object (i.e. function, module, process, or thread). If so, code that the return address points to is treated as malicious code.\n\n## Considerations\nKernel malware can manipulate memory contents, for example modifying pointers to hide processes, and thereby impact the accuracy of memory allocation information used to perform the analysis.",
+   "url": "https://d3fend.mitre.org/technique/d3f:MemoryBoundaryTracking/"
+  },
+  "d3f:Multi-factorAuthentication": {
+   "d3fend_id": "D3-MFA",
+   "name": "Multi-factor Authentication",
+   "definition": "Requiring proof of two or more pieces of evidence in order to authenticate a user.",
+   "guidance": "## How it works\nWhen logging into an account users present two or more credentials that fall into different categories: something you know (password or PIN), something you have (smart card or phone), or something you are (fingerprint).\n\n## Considerations\nMFA configuration steps may vary across accounts and in some cases left up to users to activate and implement.",
+   "url": "https://d3fend.mitre.org/technique/d3f:Multi-factorAuthentication/"
+  },
+  "d3f:NetworkTrafficCommunityDeviation": {
+   "d3fend_id": "D3-NTCD",
+   "name": "Network Traffic Community Deviation",
+   "definition": "Establishing baseline communities of network hosts and identifying statistically divergent inter-community communication.",
+   "guidance": "## How it works\nHosts/users within a computer network are analyzed to identify communities of hosts which frequently communicate. Future communications between communities that don't usually communicate can then be detected.  For example, if a community of hosts that communicate in support of a company's finance division suddenly starts to access the code server usually accessed only by engineers, this may indicate unauthorized activity.\n\n## Considerations\n* Potential for false positives in very dynamic network environments.\n* Attackers that move low and slow may not differentiate their behavior enough to trigger an alert.",
+   "url": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficCommunityDeviation/"
+  },
+  "d3f:NetworkTrafficFiltering": {
+   "d3fend_id": "D3-NTF",
+   "name": "Network Traffic Filtering",
+   "definition": "Restricting network traffic originating from any location.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficFiltering/"
+  },
+  "d3f:NetworkTrafficSignatureAnalysis": {
+   "d3fend_id": "D3-NTSA",
+   "name": "Network Traffic Signature Analysis",
+   "definition": "Analyzing network traffic and compares it to known signatures",
+   "guidance": "## How it works\n\nNetwork signature analysis relies on predefined patterns, or signatures, to identify malicious network activity. These signatures typically match against specific byte sequences, packet header information, or protocol anomalies indicative of known threats.\n\nThe process works as follows:\n\n* Packet Capture: Network traffic is captured on an interface or port, resulting in a stream of raw packets.\n* Preprocessing: The captured packets are preprocessed, cleaning and normalizing the data for efficient analysis.\n* Signature Matching: Each packet is compared against a database of signatures using dedicated engines.\n\n## Considerations\n\n### False Negatives\n\nNetwork signature analysis is susceptible to generating false negatives. These occur when malicious activity evades detection due to limitations in the signature-based approach. Here are some common causes:\n\n* Evolving threats: Attackers frequently modify their tactics, rendering existing signatures ineffective against new variants.\n* Obfuscation: Attackers may disguise malicious content using encryption, encoding, or other techniques to bypass signature detection.\n* Limited visibility: Signatures rely on specific patterns. If crucial information is encrypted or hidden, the signature might miss the threat.\n* Zero-day attacks: By definition, new and unknown attacks lack corresponding signatures, allowing them to pass undetected.\n\n### False Positives\n\nNetwork signature analysis is susceptible to generating false pos\u2026",
+   "url": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficSignatureAnalysis/"
+  },
+  "d3f:One-timePassword": {
+   "d3fend_id": "D3-OTP",
+   "name": "One-time Password",
+   "definition": "A one-time password is valid for only one user authentication.",
+   "guidance": "## How it works\n\nWhen a user initiates authentication, they are asked for a one-time password, often in addition to other credentials such as a traditional password or smart card. The one-time password may be from a list provided in advance, sent via a channel such as SMS or HTTPS to an app, or a generated token.\n\nIn the case of a physical token which generates one-time passwords incrementally based on time elapsed, that token device need not be connected to the internet. In different implementations, an administrator of the system, or a user with additional verification, can adjust for clock skew between the token and the verification system as needed.\n\n## Considerations\n\n### Compromise of delivery channel\n- SIM Swapping\n- Secure token visual compromise\n- Insecure delivery channel\n\n### Compromise of delivery device\nPhysical loss of One-time Password device.\n\n### Compromise of long-term backup codes\nThese are often provided in the form of a downloadable document with a regular name, which can be searched for in the case that the user forgets where they put them.  This digital file or printed document could be stolen.\nAdditionally, after the code file is printed, it could be recovered from the system printer spool unless the spooler cache is cleared.",
+   "url": "https://d3fend.mitre.org/technique/d3f:One-timePassword/"
+  },
+  "d3f:OperationalProcessMonitoring": {
+   "d3fend_id": "D3-OPM",
+   "name": "Operational Process Monitoring",
+   "definition": "Monitoring physical parameters and operator actions related to an operational environment.",
+   "guidance": "## How it works\n\nWhile some Operational Technology systems are designed to operate without human intervention, most systems are designed with the ability to monitor and modify the physical process with user input.\n\nThis technique detects adversarial risks to operational processes by observing physical events and operator actions and analyzing event logs.\n\nKey steps in operational process security monitoring are:\n\n1. Read logs generated by controllers, and HMIs, through DAU's and DA agents;\n\n2. Produce digital event records;\n\n3. Display the aggregated data to a device such as an HMI or process historian, and write those records to event logs and/or to the OT process data historian for traceability and incident reconstruction.\n\n4. Monitor the process and detect incidents or indicators of tampering such as:\n- malfunctions\n- unauthorized commands,\n- unsafe setpoint changes,\n- alarm suppression, and\n- anomalous mode transitions;\n\n",
+   "url": "https://d3fend.mitre.org/technique/d3f:OperationalProcessMonitoring/"
+  },
+  "d3f:OutboundTrafficFiltering": {
+   "d3fend_id": "D3-OTF",
+   "name": "Outbound Traffic Filtering",
+   "definition": "Restricting network traffic originating from a private host or enclave destined towards untrusted networks.",
+   "guidance": "## How it works\n\nOutbound traffic, in this context, is network traffic originating from a private host or enclave destined towards untrusted networks.\nFor example:\n\n* An enterprise desktop intranet user connecting to www.example.com\n* An internal mail server connecting to an external mail server, mail.example.com\n\nFiltering is commonly implemented as firewall rulesets to limit outbound traffic permitted to egress a host or network. Firewalls are deployed either directly on hosts through kernel level software implementations or installed in-line directly on network links. There are benefits and disadvantages to each approach.\n\nThere are various strategies for developing filtering rulesets:\n\n* Block everything by default\n* Limit destination hosts\n* Limit destination transport or application protocols\n* Restrict content outbound (Ex. strings formatted as social security numbers, or proprietary data)\n\n## Considerations\n* Dynamic IP assignment creates challenges for Outbound Traffic Filtering because users are not necessarily associated with the same IP address. This can be addressed by linking IP address management information with the filtering logic.\n* Connections using non-standard transport layer ports may circumvent outbound traffic filtering technology which does not detect application protocol based on traffic content.\n* Business requirements typically drive the development of filtering rule sets.\n\n## Implementations\n- iptables (Linux)\n- Windows Firewall\n- pf (BSD)",
+   "url": "https://d3fend.mitre.org/technique/d3f:OutboundTrafficFiltering/"
+  },
+  "d3f:PasswordAuthentication": {
+   "d3fend_id": "D3-PWA",
+   "name": "Password Authentication",
+   "definition": "Password authentication is a security mechanism used to verify the identity of a user or entity attempting to access a system or resource by requiring the input of a secret string of characters, known as a password, that is associated with the user or entity.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:PasswordAuthentication/"
+  },
+  "d3f:PasswordRotation": {
+   "d3fend_id": "D3-PR",
+   "name": "Password Rotation",
+   "definition": "Password rotation is a security policy that mandates the periodic change of user account passwords to mitigate the risk of unauthorized access due to compromised credentials.",
+   "guidance": "## How it works\n\nUsers may be requested to change their passwords on a regular schedule. Management servers with enterprise policies for account management provide the ability to change or reset passwords for accounts.\n\n## Considerations\n\nRequiring users to change their passwords frequently can result in insecure password practices by the user. The latest update of NIST SP 800-63B, Digital Identity Guidelines, recommends requiring password reset only when a known compromise has occurred, or every 365 days, rather than every 60 or 90 days.",
+   "url": "https://d3fend.mitre.org/technique/d3f:PasswordRotation/"
+  },
+  "d3f:PerHostDownload-UploadRatioAnalysis": {
+   "d3fend_id": "D3-PHDURA",
+   "name": "Per Host Download-Upload Ratio Analysis",
+   "definition": "Detecting anomalies that indicate malicious activity by comparing the amount of data downloaded versus data uploaded by a host.",
+   "guidance": "## How it works\nAggregate pull vs. push ratios from metadata are used to develop a baseline for a given host over a specific time period, e.g., over a three-hour period, one day, one week, etc. Anomalies identified over a threshold produce an alert.\n\n## Considerations\nCollection and analysis of large network packet captures requires large storage and intensive computing power. The time windows used to calculate the ratio may vary in implementations, this consideration should take into account a threat model and likely effects (impacts) delivered by an adversary.",
+   "url": "https://d3fend.mitre.org/technique/d3f:PerHostDownload-UploadRatioAnalysis/"
+  },
+  "d3f:ProcessCodeSegmentVerification": {
+   "d3fend_id": "D3-PCSV",
+   "name": "Process Code Segment Verification",
+   "definition": "Comparing the \"text\" or \"code\" memory segments to a source of truth.",
+   "guidance": "## How it works\nA process code segment is an executable portion of computer memory allocated to a particular process. Process Code Segment Verification implements verification to compare a process code segment to some expected value.\n\n### Verification logic\nVerification can occur during application startup, or continuously during execution. The logic which verifies the process code may be separate in a third-party process, embedded in the application itself at compile time, or dynamically linked at runtime.\n\n### System of record\nExamples of systems of record:\n\n * On-disk application binary files or checksums\n * Remotely stored binary data or checksums\n * Embedded binary data or checksums\n\n### Post Verification Actions\nIf the verification function determines a process code segment may have been altered, a capability may invoke Eviction techniques  as **Process Termination** to end the current process, or **Executable Blacklisting** to prevent the executable from launching in the future.\n\n## Considerations\n\n### False positives\n\nFalse positives commonly occur in the case that the layout of code in the process segment is legitimately modified:\n\n*  Operating system features or third-party security software may modify the layout of process code, for example in the defensive technique **Segment Address Offset Randomization**, or in the case that a module is rebased.  In both of these cases, the alteration occurs before the code is fully loaded into memory, and it would be possible \u2026",
+   "url": "https://d3fend.mitre.org/technique/d3f:ProcessCodeSegmentVerification/"
+  },
+  "d3f:ProcessSegmentExecutionPrevention": {
+   "d3fend_id": "D3-PSEP",
+   "name": "Process Segment Execution Prevention",
+   "definition": "Preventing execution of any address in a memory region other than the code segment.",
+   "guidance": "## How it works\n\nDuring execution of a process, the instruction pointer register should only point to addresses in a code segment (also called the .text segment), as this is the sole segment which should contain program code.\n\nWhen this technique detects an attempt to execute something that has been designated as non-executable, other techniques such as those in **Process Eviction** might be invoked, such as **Process Termination** to end the current process, or **Executable Blacklisting** to blacklist the potentially vulnerable or malfunctioning executable.\n\n### Software-based implementations\nThe software-based implementation in Windows XP SP2 might not check that every time the instruction pointer is changed, and does not check on each jump or return.  Before calling an exception handler, Windows XP SP2 software-enforced DEP checks whether the exception handler is located in a memory region marked as executable.  If the program was also built with SafeSEH, this implementation also checks before changing control to the exception handler whether it is a registered exception handler in the program's file on disk.\n\n### Hardware-based implementations\nThe NX (No Execute) or XD (Execute Disable) bit on the processor specifies whether a certain part of memory is executable.  Early implementations set this bit by the memory segment, while modern implementations which are built on the flat memory model often store this bit in each entry of the page table, to control execution by the\u2026",
+   "url": "https://d3fend.mitre.org/technique/d3f:ProcessSegmentExecutionPrevention/"
+  },
+  "d3f:ProtocolMetadataAnomalyDetection": {
+   "d3fend_id": "D3-PMAD",
+   "name": "Protocol Metadata Anomaly Detection",
+   "definition": "Collecting network communication protocol metadata and identifying statistical outliers.",
+   "guidance": "## How it works\nNetwork protocol metadata is first collected and processed in real-time or post-facto. Metadata may include packet header information or information about a session (ex. time between requests/responses). Metadata is then grouped based on shared characteristics and those groups are compared to each other. If particular metadata differs significantly from other data, an alert is generated, identifying the network event as anomalous. Anomalous activity may indicate unauthorized activity.\n\n## Considerations\nMetadata collection on enterprises can yield large data sets. Storage, indexing, querying, and aging should be considered prior to implementation.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ProtocolMetadataAnomalyDetection/"
+  },
+  "d3f:ReissueCredential": {
+   "d3fend_id": "D3-RIC",
+   "name": "Reissue Credential",
+   "definition": "Issue a new credential to a user which supersedes their old credential.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:ReissueCredential/"
+  },
+  "d3f:RelayPatternAnalysis": {
+   "d3fend_id": "D3-RPA",
+   "name": "Relay Pattern Analysis",
+   "definition": "The detection of an internal host relaying traffic between the internal network and the external network.",
+   "guidance": "## How it works\nA relay may use a variety of proxying, forwarding, or routing technologies to bridge a protected network with an external network. A defensive analytic to detect a relay network may compare the network sessions among multiple hosts. Hosts which have nearly similar network statistics may be part of a relay network. The statistics may include number of bytes sent to and from, time of session initiation, packet size, or packet arrival time data.\n\n## Considerations\n\nComplex intranet VPNs or routing encapsulation may affect the detection analytics.  In addition, unwanted packets might not be forwarded, and additional packets may be added at the relay, further complicating detection.",
+   "url": "https://d3fend.mitre.org/technique/d3f:RelayPatternAnalysis/"
+  },
+  "d3f:RemoteFileAccessMediation": {
+   "d3fend_id": "D3-RFAM",
+   "name": "Remote File Access Mediation",
+   "definition": "Remote file access mediation is the process of managing and securing access to file systems over a network to ensure that only authorized users or processes can interact with remote files.",
+   "guidance": "## How it works\n\nRemote File Access Mediation focuses on controlling how users or processes access file systems from remote locations. This involves ensuring secure connections, often through protocols like SFTP or SMB, and enforcing permissions to prevent unauthorized access or data breaches. Examples of enforcement areas include accessing shared drives or cloud storage from remote offices or home networks.",
+   "url": "https://d3fend.mitre.org/technique/d3f:RemoteFileAccessMediation/"
+  },
+  "d3f:RemoteTerminalSessionDetection": {
+   "d3fend_id": "D3-RTSD",
+   "name": "Remote Terminal Session Detection",
+   "definition": "Detection of an unauthorized remote live terminal console session by examining network traffic to a network host.",
+   "guidance": "## How it works\nAn external attacker takes remote control of a host inside a company or organization's network and manually directs offensive techniques. Nonstandard terminal sessions and abnormal behaviors are analyzed in this technique. Abnormal behavior detection includes analysis of user input patterns in the real-time session, keyboard output and packet inspection.\n\n### Network Traffic Inspection\nNetwork traffic from internal hosts is the main concern and focus for the traffic inspection. The network traffic is collected into inspection groups. The groups of traffic are assembled into distinct pair flows (outbound/inbound) and the pair flows are further divided into sessions. Only sessions originated inside of the network are considered for the inspection. Traffic inspection includes analysis to determine if a human is involved in the session exchanges. Time-based statistics are captured for each session being analyzed by the detection engine.\n\n### Algorithm Analysis Description\nAnalysis algorithms look for patterns in the network traffic captured from the session data.  A detection engine groups the session traffic data, between the hosts, into rapid exchange instances. Analysis of rapid exchange traffic patterns can lead to the discovery of abnormal behavior which is indicative of a compromised internal host. The analysis algorithms look for patterns in the traffic which correlate to known activity (e.g., relay attacks, bot activity, bitcoin mining). Some metrics used\u2026",
+   "url": "https://d3fend.mitre.org/technique/d3f:RemoteTerminalSessionDetection/"
+  },
+  "d3f:RestoreFile": {
+   "d3fend_id": "D3-RF",
+   "name": "Restore File",
+   "definition": "Restoring a file for an entity to access.",
+   "guidance": "",
+   "url": "https://d3fend.mitre.org/technique/d3f:RestoreFile/"
+  },
+  "d3f:ReverseResolutionIPDenylisting": {
+   "d3fend_id": "D3-RRID",
+   "name": "Reverse Resolution IP Denylisting",
+   "definition": "Blocking a reverse lookup based on the query's IP address value.",
+   "guidance": "## How it works\nThis technique prevents a client from learning domains deemed to be potentially malicious, which would have been delivered via reverse resolution responses over the DNS protocol.\n\nQueries for reverse resolution requests (that is, requests where IP(s) are sent and a domain is returned) are collected, and the IP address(es) included in the query are examined. If the IP address(es) are in a range included in the blacklist, then the query is dropped.\n\n## Considerations\n- The blacklist will have to be maintained and will need to be kept up to date with identified maintenance cycles to ensure lists are not stale.\n- DNS query traffic can be transmitted over many different protocols, which presents a challenge to implementing methods to extract all DNS query IP address value(s).\n  - DNS has historically used UDP port 53, with TCP port 53 instead used for responses over 512 bytes or after a lack of response over UDP.\n  - Usage of new protocols to provide confidentiality for DNS traffic, such as DoH (DNS over HTTPS) and DoT (DNS over TLS), complicates collection of the IP address(es) in DNS queries. These protocols have often been enabled in browser settings transparently after a browser update, with DNS queries proxied over one of these cryptographic protocols through a specified host.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ReverseResolutionIPDenylisting/"
+  },
+  "d3f:SegmentAddressOffsetRandomization": {
+   "d3fend_id": "D3-SAOR",
+   "name": "Segment Address Offset Randomization",
+   "definition": "Randomizing the base (start) address of one or more segments of memory during the initialization of a process.",
+   "guidance": "## How it works\n\nMany application exploits rely on an attacker specifying a location in memory, which points to data or code used by the attacker.  If the addresses are changed each time the program is run, then it becomes more difficult for the attacker to determine the location that will contain the code they wish to run.\n\nImported modules may be similarly realigned if their default memory addresses conflict with other modules, in a process known as \"rebasing.\"  Just as not all code is built for participation in ASLR, not all modules can be rebased; instead, modules must indicate whether they implement support for rebasing.  Such information to relocate the executable is typically stored in the \".reloc\" segment -- each of the addresses pointed to in this segment has its address increased by the amount of the offset.\n(An alternative method for relocation would be to add an amount to a global variable each time -- leading to less overhead in the module load, but more for each access.  Still another implementation could instead contain code to deference each changeable memory location on the fly, so that each of the references do not need to be updated.\n\n\n## Considerations\n\nAs the offset for each segment is constant, it is possible to guess at the value of the address given the address of another variable.  Alternatively, memory pointers may be kept around, which contain the address of another variable.\nAnother bypass technique is known as an \"egg hunt,\" whereby the attacker \u2026",
+   "url": "https://d3fend.mitre.org/technique/d3f:SegmentAddressOffsetRandomization/"
+  },
+  "d3f:ShadowStackComparisons": {
+   "d3fend_id": "D3-SSC",
+   "name": "Shadow Stack Comparisons",
+   "definition": "Comparing a call stack in system memory with a shadow call stack maintained by the processor to determine unauthorized shellcode activity.",
+   "guidance": "## How it works\nThis technique compares the call stack stored in system memory with the shadow call stack maintained in the cache memory of the processor.  Mismatches between the two are compared since a return oriented programming attack may only be able to control or spoof the call stack and not the shadow call stack. Mismatches are counted and if the number of mismatches exceeds a certain threshold it is an indication of unauthorized activity and a security response action is performed.\n\n## Considerations\nIf the threshold for detecting a stack anomaly is low, it may not detect a return-oriented attack with just one gadget, such as a return-to-libc or return-to-plt attack.  Additionally, this technique may not detect JOP (Jump-oriented programming), as the return instruction is not executed.",
+   "url": "https://d3fend.mitre.org/technique/d3f:ShadowStackComparisons/"
+  },
+  "d3f:StackFrameCanaryValidation": {
+   "d3fend_id": "D3-SFCV",
+   "name": "Stack Frame Canary Validation",
+   "definition": "Comparing a value stored in a stack frame with a known good value in order to prevent or detect a memory segment overwrite.",
+   "guidance": "## How it works\n\nThis defense must be applied at compile-time, or via a patch to the program binary.  Stack Frame Canary Verification inserts instructions at the prologue and epilogue of desired functions.  In the prologue, a canary value, typically with the same size as the register size, is stored in the system of record and on the stack.  Typically, the canary is loaded to where it has a memory address just below that of the saved instruction pointer and base pointer.  In the epilogue, the canary value stored on the stack and, is compared to the canary value in the system of record.  If the values are different, other techniques such as those in Process Eviction might be invoked, such as Process Termination to end the current process, or Executable Blacklisting to blacklist the potentially vulnerable or malfunctioning executable.\n\nStack Frame Canary Verification is commonly used to detect potential tampering of a saved register value on the stack before it has been restored.  Examples of registers with values commonly saved to the stack include the instruction pointer and the base pointer.\n\nThe canary should be stored between where the start of a buffer overrun is likely, and the data to protect, in cases where the buffer size increases it will overwrite the data to be protected.\n\nOn most processor architectures, including x86, x64, and ARM, a \"push\" operation to store data to the stack grows the stack towards a lower memory address.  As in these architectures, saved regi\u2026",
+   "url": "https://d3fend.mitre.org/technique/d3f:StackFrameCanaryValidation/"
+  },
+  "d3f:StrongPasswordPolicy": {
+   "d3fend_id": "D3-SPP",
+   "name": "Strong Password Policy",
+   "definition": "Modifying system configuration to increase password strength.",
+   "guidance": "## How it works\nPassword strength guidelines include increasing password length, permitting passwords that contain ASCII or Unicode characters, and requiring systems to screen new passwords against lists of commonly used or compromised passwords.\n## Considerations\nExtremely complex password requirements may lead users to saving passwords in text files or picking obvious passwords that meet the policy.",
+   "url": "https://d3fend.mitre.org/technique/d3f:StrongPasswordPolicy/"
+  },
+  "d3f:UserGeolocationLogonPatternAnalysis": {
+   "d3fend_id": "D3-UGLPA",
+   "name": "User Geolocation Logon Pattern Analysis",
+   "definition": "Monitoring geolocation data of user logon attempts and comparing it to a baseline user behavior profile to identify anomalies in logon location.",
+   "guidance": "## How it works\nGeolocation data for each user logon attempt is collected and used to create a baseline user behavior profile. Current geolocation logon data is then compared against the user behavior profile. Logon activity that deviates from normal patterns and can help in identifying situations that may be indicative of a remote attacker using stolen credentials. For example:\n\n* logons from locations that are different from where a user usually logs in\n* logons from a location in which an enterprise has no users located\n* logon that is not physically possible given the elapsed time since a logon from another location.\n\n## Considerations\n* Potential for false positives from logon anomalies that are not associated with malicious activity.\n* Attackers may not differentiate their logon behavior enough to trigger an alert.",
+   "url": "https://d3fend.mitre.org/technique/d3f:UserGeolocationLogonPatternAnalysis/"
+  }
+ }
+}

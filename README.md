@@ -53,6 +53,18 @@ python -m streamlit run dashboard\app.py
 
 External lookups stay off until you enable **Allow lookups to external services** on the page. Private, reserved, and internal indicators are never sent. Results are cached for 24 hours in `results/threat_intel/cti.sqlite3` (override with `THREAT_INTEL_DB_PATH`), and every request sent to a provider is recorded in `results/audit/audit_log.jsonl` (override with `AUDIT_LOG_PATH`). A missing reputation record is shown as *unknown* and is never treated as malicious.
 
+## MITRE ATT&CK and D3FEND
+
+The **MITRE ATT&CK** page maps flagged records to techniques only when there is evidence: a recognised dataset attack label (rules and confidence levels in `src/mitre/label_mappings.py`) or a documented traffic pattern (port scanning or repeated authentication attempts, which need source IP and destination port columns). An anomaly score alone is never mapped. The page shows the potentially observed techniques, supporting evidence, an interactive matrix, and a timeline when timestamps exist. The **MITRE D3FEND** page lists MITRE's own countermeasure mappings for those techniques with definitions and implementation guidance; when D3FEND has no mapping (for example T1046), the page says so.
+
+The app uses compact extracts in `assets/mitre/` (ATT&CK Enterprise v20.1, D3FEND v1.6.0) with versions and SHA-256 checksums in `assets/mitre/MANIFEST.json`. To refresh them from MITRE (about 61 MB of downloads into the gitignored `assets/mitre/raw/`):
+
+```powershell
+python -m scripts.fetch_mitre_data
+```
+
+MITRE ATT&CK® and MITRE D3FEND™ content © The MITRE Corporation. ATT&CK is reproduced and distributed with the permission of The MITRE Corporation; D3FEND is released under the MIT License.
+
 ## Datasets
 
 The app accepts CSV uploads and has explicit binary label mappings for the benchmark families below. Only the tiny synthetic UI sample is included; benchmark CSVs stay local and must be downloaded from their official sources. Read [dataset/README.md](dataset/README.md) for representative files, download links, label notes, attribution, and local evaluation commands.
@@ -70,7 +82,7 @@ Dataset use and redistribution terms are separate from the project source. Follo
 Run the unit tests that do not require downloading external benchmark CSVs:
 
 ```powershell
-python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page
+python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre
 node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 

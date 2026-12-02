@@ -41,6 +41,8 @@ from src.soc_visualizations import (
 )
 from src.soc_dashboard_queue import select_ranked_events_per_severity
 from dashboard.views.threat_intelligence import render_threat_intelligence_page
+from dashboard.views.mitre_attack import render_mitre_attack_page
+from dashboard.views.mitre_defend import render_mitre_defend_page
 
 
 # =====================================================
@@ -1555,6 +1557,29 @@ def render_response_guidance(attack_type, severity=None):
         "A model alert is a lead for investigation, not proof of compromise. "
         "Do not automatically block traffic or isolate a host from this score alone."
     )
+    render_record_attack_mapping(attack_type)
+
+
+def render_record_attack_mapping(attack_type):
+    """ATT&CK context for one record, from its dataset label only."""
+    from dashboard.views.mitre_attack import knowledge_base
+    from src.mitre.attack_mapper import label_mapping
+
+    st.markdown("#### MITRE ATT&CK mapping")
+    rule, reason = label_mapping(attack_type)
+    if rule is None:
+        st.caption(f"No evidence-based ATT&CK mapping: {reason} The anomaly score alone is not mapped.")
+        return
+    kb = knowledge_base()
+    st.markdown(
+        f"**{rule.technique_id} · {kb.display_name(rule.technique_id)}** "
+        f"({', '.join(kb.tactic_names(rule.technique_id))}) · {rule.confidence} confidence"
+    )
+    st.caption(f"Evidence: dataset label '{attack_type}'. {rule.rationale}")
+    if st.button("View D3FEND countermeasures", key=f"record_d3fend_{rule.technique_id}"):
+        st.session_state["d3fend_focus_technique"] = rule.technique_id
+        st.session_state["_soc_next_app_page"] = "MITRE D3FEND"
+        st.rerun()
 
 
 def render_anomaly_investigation(df, results, benign_reference, label_column, reference_is_benign=True):
@@ -1785,6 +1810,28 @@ def render_supervised_investigation(df, evaluation):
 # SESSION STATE
 # =====================================================
 
+DESTINATION_PORT_ALIASES = (
+    "destination port", "dst port", "dport", "dsport", "dst_port", "destination_port",
+)
+
+
+def mitre_context(dataset):
+    """Columns and results the ATT&CK/D3FEND pages need for the current run."""
+    results = st.session_state.get("detection_results")
+    if dataset is None or results is None:
+        return None
+    label_column = (st.session_state.get("detection_info") or {}).get("label_column")
+    return {
+        "dataset": dataset,
+        "results": results,
+        "fingerprint": st.session_state.get("dataset_fingerprint"),
+        "attack_type_column": find_attack_type_column(dataset, label_column),
+        "source_ip_column": find_traffic_column(dataset, SOURCE_IP_ALIASES),
+        "destination_port_column": find_traffic_column(dataset, DESTINATION_PORT_ALIASES),
+        "timestamp_column": find_traffic_column(dataset, TIMESTAMP_ALIASES),
+    }
+
+
 def clear_detection_state():
     keys = [
         "uploaded_dataset",
@@ -1825,6 +1872,8 @@ def clear_detection_state():
         "soc_new_alerts_pending",
         "soc_alert_popup",
         "threat_report_csv",
+        "mitre_mapping_report",
+        "d3fend_techniques",
     ]
 
     for key in keys:
@@ -2393,6 +2442,8 @@ current_page = st.sidebar.radio(
         "Threat Dashboard",
         "Investigate Threats & Remedies",
         "Threat Intelligence",
+        "MITRE ATT&CK",
+        "MITRE D3FEND",
     ],
     key="app_page",
 )
@@ -2461,6 +2512,10 @@ if uploaded_file is None:
 
     if current_page == "Threat Intelligence":
         render_threat_intelligence_page(None)
+    elif current_page == "MITRE ATT&CK":
+        render_mitre_attack_page(None)
+    elif current_page == "MITRE D3FEND":
+        render_mitre_defend_page(None)
     elif current_page == "Investigate Threats & Remedies":
         st.title("Threat investigation & remedies", icon=":material/manage_search:")
         st.info(
@@ -2525,6 +2580,13 @@ except Exception as error:
 
 if current_page == "Threat Intelligence":
     render_threat_intelligence_page(df)
+    st.stop()
+
+if current_page in ("MITRE ATT&CK", "MITRE D3FEND"):
+    page_renderer = (
+        render_mitre_attack_page if current_page == "MITRE ATT&CK" else render_mitre_defend_page
+    )
+    page_renderer(mitre_context(df))
     st.stop()
 
 

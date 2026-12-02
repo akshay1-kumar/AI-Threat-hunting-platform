@@ -44,3 +44,6 @@ experiment_script.txt
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Raw MITRE downloads (rebuild with python -m scripts.fetch_mitre_data)
+assets/mitre/raw/

@@ -1,0 +1,68 @@
+{
+ "generated_at": "2026-12-02T14:22:59+00:00",
+ "attack": {
+  "version": "20.1",
+  "modified": "2026-11-05T15:11:27.678Z",
+  "source_url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack-20.1.json",
+  "sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+  "techniques": 706,
+  "tactics": 15
+ },
+ "d3fend": {
+  "version": "1.6.0",
+  "release_date": "2026-08-31T00:12:00+00:00",
+  "license": "MIT",
+  "ontology_url": "https://d3fend.mitre.org/ontologies/d3fend.json",
+  "ontology_sha256": "e1546d432c6aa64d45b62dd9e9484b0774ae84de7ff3605ff9dd4e20278957bf",
+  "api_mappings": {
+   "T1046": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1046.json",
+    "sha256": "25300be241727bfedb3697e7800339d875fee330c2e09f544150d63495359fbf"
+   },
+   "T1071": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1071.json",
+    "sha256": "f6b6d4a0b9e58a2f29b991224dd54f2198e29bafbc53068674a73fbe47d30635"
+   },
+   "T1110": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1110.json",
+    "sha256": "a102b47e157b9363b4e9fa81e5a347d4ff683a8a1e2535b57c23c1545feffd5c"
+   },
+   "T1110.001": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1110.001.json",
+    "sha256": "2bb3df79578da37aa3b6342c84ce0c6f0df6553190cc95f3f4d77f0ad50776c4"
+   },
+   "T1190": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1190.json",
+    "sha256": "36f1fbe1635eca2c8011943739e06c7f877ad408bc1b7518f33711c387fb87af"
+   },
+   "T1210": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1210.json",
+    "sha256": "3be29e1c0fcc4d65bb9c881b9ee95ca7389de3f8dda784f8011390386554d913"
+   },
+   "T1498": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1498.json",
+    "sha256": "93c97439e7184d373cdb30e113e074223ef5c66a6299df9e60ca94cc8e5eae50"
+   },
+   "T1498.001": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1498.001.json",
+    "sha256": "3a04e8e3447a531956ce8864de9ef9b62de83cd5bcd915d815db425579090575"
+   },
+   "T1499": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1499.json",
+    "sha256": "ad5c2cc114a25cafd2cd2c370c38a4ee705e7b3bea335a79bf0b100d2751430b"
+   },
+   "T1499.002": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1499.002.json",
+    "sha256": "7b2fb5c8762c78f2cd25d57f639d6cc061ff2e51e85979d777434047bf11a55c"
+   },
+   "T1595.002": {
+    "url": "https://d3fend.mitre.org/api/offensive-technique/attack/T1595.002.json",
+    "sha256": "20ff7d168aa687c82f1ba33eea48a305ab724559f94f30b394acdee80b05666c"
+   }
+  }
+ },
+ "outputs": {
+  "attack_enterprise.json": "e02ea862567d18ca3065d363fa15ebd99e5f0c9f63ed597c8ed4370a2b400cdb",
+  "d3fend_countermeasures.json": "505105f23e60c7d91751a0e2bd0706f236f4a69b73837d6d5e3cef3463c05008"
+ }
+}
