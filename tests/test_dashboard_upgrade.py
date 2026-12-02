@@ -18,7 +18,7 @@ APP_PATH = str(ROOT / "dashboard" / "app.py")
 PAGES = [
     "Threat Dashboard", "Security Overview", "Investigate Threats & Remedies",
     "Threat Intelligence", "MITRE ATT&CK", "MITRE D3FEND", "AI Security Analyst",
-    "Model Performance",
+    "Model Performance", "Incident Management", "Reports & Analytics",
 ]
 
 

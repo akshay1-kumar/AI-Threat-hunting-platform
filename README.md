@@ -13,7 +13,7 @@ An AI Threat Hunting Platform that uses artificial intelligence and machine lear
 - Get a cross-module **Security Overview** (severity, detection confidence, anomaly trend, ATT&CK technique distribution, threat-intelligence statistics) with a data-coverage panel that explains which sections the uploaded CSV can support.
 - Check indicators against threat-intelligence sources, map evidence to MITRE ATT&CK and D3FEND, ask a local AI analyst grounded in the results, and compare detectors on the Model Performance page (sections below).
 
-Workspaces in the sidebar: Threat Dashboard (upload, detection, alerts, traffic analysis, map), Security Overview, Investigate Threats & Remedies, Threat Intelligence, MITRE ATT&CK, MITRE D3FEND, AI Security Analyst, and Model Performance. Severity colours are consistent everywhere: Low blue, Medium yellow, High orange, Critical red.
+Workspaces in the sidebar: Threat Dashboard (upload, detection, alerts, traffic analysis, map), Security Overview, Investigate Threats & Remedies, Threat Intelligence, MITRE ATT&CK, MITRE D3FEND, AI Security Analyst, Model Performance, Incident Management, and Reports & Analytics. Severity colours are consistent everywhere: Low blue, Medium yellow, High orange, Critical red.
 
 Uploaded CSV analysis is an offline dataset analysis, not a live telemetry feed. Accuracy is shown only for a labeled held-out evaluation; the anomaly detection prediction rate is the fraction flagged by the selected detector and is not an accuracy score.
 
@@ -43,6 +43,18 @@ python -m streamlit run dashboard\app.py
 ```
 
 Then open the local URL printed by Streamlit and upload a CSV. The source and built assets for the React component are both included; rebuilding requires the Node dependencies above.
+
+## Incident management and reports
+
+The **Incident Management** page opens incidents from flagged records (picked records, a severity tier, or all records mapped to an ATT&CK technique; investigations also offer "Open an incident for this record"). Each incident collects the record evidence, associated IOCs (with threat-intelligence verdicts where already checked, otherwise "not checked"), evidence-backed ATT&CK techniques, and D3FEND countermeasures, which become proposed actions.
+
+- Status workflow: Open → Investigating → Contained → Resolved → Closed, with False positive (reason required) and reopening. Severity changes need a justification.
+- Actions are approved, rejected, or recorded as completed by an analyst. The platform executes nothing; "completed" means an analyst did it outside the platform.
+- Risk is an analyst judgement of likelihood x impact (documented matrix); until assessed, reports say "Not assessed".
+- Every change is time-stamped in the incident timeline and written to the audit log. Incidents are stored in `results/incidents/incidents.sqlite3` (override with `INCIDENT_DB_PATH`).
+- Exports per incident: HTML (escaped, print-friendly), PDF (rendered with matplotlib, no extra dependency), and JSON. Reports contain the executive summary (or an automatic factual one), incident details, risk assessment, technical evidence, IOCs, ATT&CK, D3FEND, actions with approval state, timeline, notes, and limitations.
+
+The **Reports & Analytics** page summarises incidents by severity, status, and ATT&CK technique, shows the median time to resolve, and exports the incident register as CSV or JSON.
 
 ## AI security analyst (optional local model)
 
@@ -112,7 +124,7 @@ Dataset use and redistribution terms are separate from the project source. Follo
 Run the unit tests that do not require downloading external benchmark CSVs:
 
 ```powershell
-python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre tests.test_model_performance tests.test_genai tests.test_dashboard_upgrade
+python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre tests.test_model_performance tests.test_genai tests.test_dashboard_upgrade tests.test_incidents
 node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 

@@ -49,6 +49,8 @@ from dashboard.views.mitre_defend import render_mitre_defend_page
 from dashboard.views.model_performance import render_model_performance_page
 from dashboard.views.ai_analyst import render_ai_analyst_page
 from dashboard.views.security_overview import render_security_overview_page
+from dashboard.views.incident_management import render_incident_management_page
+from dashboard.views.reports import render_reports_page
 
 
 # =====================================================
@@ -1724,6 +1726,12 @@ def render_anomaly_investigation(df, results, benign_reference, label_column, re
         case_key=f"anomaly_{selected_index}",
     )
     render_response_guidance(attack_type, selected["severity"])
+    if st.button("Open an incident for this record", key=f"incident_from_{selected_index}",
+                 icon=":material/add_alert:"):
+        st.session_state["incident_prefill"] = [selected_index]
+        st.session_state["incident_select_mode"] = "Pick records"
+        st.session_state["_soc_next_app_page"] = "Incident Management"
+        st.rerun()
 
 
 def render_supervised_investigation(df, evaluation):
@@ -1951,6 +1959,9 @@ def clear_detection_state():
         "model_agreement",
         "ai_history",
         "ai_report",
+        "incident_prefill",
+        "incident_records",
+        "incident_pdf",
         "d3fend_techniques",
     ]
 
@@ -2525,6 +2536,8 @@ APP_PAGES = {
     "MITRE D3FEND": ("Respond", "Defensive countermeasures"),
     "AI Security Analyst": ("Analyse", "Grounded explanations and report drafts"),
     "Model Performance": ("Analyse", "Confidence, model agreement, saved runs"),
+    "Incident Management": ("Respond", "Incidents, evidence, decisions, PDF/HTML reports"),
+    "Reports & Analytics": ("Respond", "Incident statistics and exports"),
 }
 current_page = st.sidebar.radio(
     "Workspace",
@@ -2612,6 +2625,10 @@ if uploaded_file is None:
         render_ai_analyst_page(None)
     elif current_page == "Security Overview":
         render_security_overview_page(None, None, None)
+    elif current_page == "Incident Management":
+        render_incident_management_page(None)
+    elif current_page == "Reports & Analytics":
+        render_reports_page(None)
     elif current_page == "Investigate Threats & Remedies":
         st.title("Threat investigation & remedies", icon=":material/manage_search:")
         st.info(
@@ -2688,6 +2705,14 @@ if current_page in ("MITRE ATT&CK", "MITRE D3FEND"):
 
 if current_page == "AI Security Analyst":
     render_ai_analyst_page(analyst_context(df, uploaded_file.name))
+    st.stop()
+
+if current_page == "Incident Management":
+    render_incident_management_page(analyst_context(df, uploaded_file.name))
+    st.stop()
+
+if current_page == "Reports & Analytics":
+    render_reports_page()
     st.stop()
 
 if current_page == "Security Overview":
