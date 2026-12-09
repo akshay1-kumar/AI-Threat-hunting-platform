@@ -11,9 +11,9 @@ An AI Threat Hunting Platform that uses artificial intelligence and machine lear
 - Use supervised evaluation only when the label column and values match the project's explicit safe mappings. Unknown labels are not guessed; the app falls back to unsupervised analysis.
 - Use the React SOC control-room component embedded in Streamlit for filtering and sorting detected events.
 - Get a cross-module **Security Overview** (severity, detection confidence, anomaly trend, ATT&CK technique distribution, threat-intelligence statistics) with a data-coverage panel that explains which sections the uploaded CSV can support.
-- Check indicators against threat-intelligence sources, map evidence to MITRE ATT&CK and D3FEND, ask a local AI analyst grounded in the results, and compare detectors on the Model Performance page (sections below).
+- Check indicators against threat-intelligence sources, map evidence to MITRE ATT&CK and D3FEND, and compare detectors on the Model Performance page (sections below).
 
-Workspaces in the sidebar: Threat Dashboard (upload, detection, alerts, traffic analysis, map), Security Overview, Investigate Threats & Remedies, Threat Intelligence, MITRE ATT&CK, MITRE D3FEND, AI Security Analyst, Model Performance, Incident Management, and Reports & Analytics. Severity colours are consistent everywhere: Low blue, Medium yellow, High orange, Critical red.
+Workspaces in the sidebar: Threat Dashboard (upload, detection, alerts, traffic analysis, map), Security Overview, Investigate Threats & Remedies, Threat Intelligence, MITRE ATT&CK, MITRE D3FEND, Model Performance, Incident Management, and Reports & Analytics. Severity colours are consistent everywhere: Low blue, Medium yellow, High orange, Critical red.
 
 Uploaded CSV analysis is an offline dataset analysis, not a live telemetry feed. Accuracy is shown only for a labeled held-out evaluation; the anomaly detection prediction rate is the fraction flagged by the selected detector and is not an accuracy score.
 
@@ -64,11 +64,9 @@ Then open the local URL printed by Streamlit and upload a CSV. The source and bu
 
 1. Push this repository to GitHub.
 2. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub and choose **Create app → Deploy a public app from GitHub**. Select the repository, branch `main`, and main file `dashboard/app.py`. Under **Advanced settings** choose Python **3.12**.
-3. In **Advanced settings → Secrets**, add keys as top-level entries (Community Cloud exposes them as environment variables). `GROQ_API_KEY` enables the AI Security Analyst on the web (free key from [console.groq.com](https://console.groq.com/keys)); the others are optional threat-intelligence keys:
+3. Optional, for threat-intelligence lookups: in **Advanced settings → Secrets**, add your keys as top-level entries (Community Cloud exposes them as environment variables):
 
    ```toml
-   GROQ_API_KEY = "..."
-   # GROQ_MODEL = "openai/gpt-oss-120b"   # optional; default shown
    OTX_API_KEY = "..."
    ABUSEIPDB_API_KEY = "..."
    VIRUSTOTAL_API_KEY = "..."
@@ -77,7 +75,6 @@ Then open the local URL printed by Streamlit and upload a CSV. The source and bu
 
 Limits on the hosted version:
 - Uploads are capped at 200 MB (about 1 GB of RAM). Use sampled benchmark files.
-- The **AI Security Analyst** uses Groq on the web (Ollama cannot run there). Answers only start after you turn on **Allow sending evidence to Groq** on the page, because the evidence (IP addresses, record fields, labels, mappings, threat-intelligence results, notes) is sent to Groq. Every request is audit-logged. Without a key, the page offers the evidence-only report draft. The free tier has rate limits; if you hit one, wait a minute.
 - Incidents, the threat-intelligence cache, saved runs, and the audit log are stored on the app's disk, which is reset when the app restarts or redeploys. Export what you need.
 - Everyone you invite shares the same incidents and audit log.
 
@@ -92,28 +89,6 @@ The **Incident Management** page opens incidents from flagged records (picked re
 - Exports per incident: HTML (escaped, print-friendly), PDF (rendered with matplotlib, no extra dependency), and JSON. Reports contain the executive summary (or an automatic factual one), incident details, risk assessment, technical evidence, IOCs, ATT&CK, D3FEND, actions with approval state, timeline, notes, and limitations.
 
 The **Reports & Analytics** page summarises incidents by severity, status, and ATT&CK technique, shows the median time to resolve, and exports the incident register as CSV or JSON.
-
-## AI security analyst (local Ollama or hosted Groq)
-
-The **AI Security Analyst** page answers questions about the current detection run, ATT&CK mappings, D3FEND guidance, and threat-intelligence results with a language model. Two providers are supported; when both are available, the page lets you choose:
-
-- **Groq (hosted)**: set `GROQ_API_KEY` (optional `GROQ_MODEL`, default `openai/gpt-oss-120b`; the page lists Groq's available models if that one is retired). This is what the web deployment uses. Evidence is sent only after you turn on the per-session consent switch.
-- **Ollama (local)**: runs on your own machine. Install [Ollama](https://ollama.com), then pull a model:
-
-```powershell
-ollama pull llama3.1:8b
-```
-
-Optional settings: `OLLAMA_MODEL` (default `llama3.1:8b`) and `OLLAMA_HOST` (default `http://127.0.0.1:11434`). Requests go only to a local server unless `OLLAMA_ALLOW_REMOTE=1` is set, so uploaded data stays on the machine.
-
-How answers stay grounded:
-
-- The model sees only evidence items built from this session's results, each with an ID such as `[D3]` that answers must cite. Retrieval uses scikit-learn TF-IDF; no embedding model is downloaded.
-- Dataset values, threat-feed text, and analyst notes are untrusted: instruction-like text (for example "ignore previous instructions") is removed before the model sees it, and the page says when that happened.
-- Each answer is checked for citations that do not exist, IP addresses, ATT&CK/D3FEND IDs, or record numbers that are not in the evidence, and claims of having taken an action. The analyst has no tools and cannot take actions.
-- Every model request is recorded in the audit log (task, model, evidence IDs; not the content).
-
-Without Ollama the page still shows the evidence and offers an evidence-only incident report draft.
 
 ## Threat intelligence (optional API keys)
 

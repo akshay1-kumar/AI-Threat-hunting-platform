@@ -1,0 +1,22 @@
+{
+  "_comment": "Column-name aliases per field role. Matching ignores case, surrounding spaces, '_' and '-'. A name match only proposes a column; src/dataset_profile.py then checks its values before any feature uses it. Add your own column names here; no code change is needed.",
+  "source_ip": ["source ip", "source ip address", "src ip", "srcip", "source address", "src address", "src addr", "sourceip", "saddr"],
+  "destination_ip": ["destination ip", "destination ip address", "dst ip", "dstip", "destination address", "dst address", "dst addr", "destinationip", "daddr"],
+  "source_port": ["source port", "src port", "sport", "srcport"],
+  "destination_port": ["destination port", "dst port", "dport", "dsport", "dstport"],
+  "protocol": ["protocol", "proto", "ip protocol"],
+  "timestamp": ["timestamp", "time stamp", "datetime", "date time", "event time", "activity time", "stime", "starttime", "start timestamp", "flow start", "flow start time", "start time", "ltime", "endtime", "end timestamp", "ts", "time", "event_time"],
+  "source_latitude": ["source latitude", "src latitude", "src lat", "source lat"],
+  "source_longitude": ["source longitude", "src longitude", "src lon", "source lon", "src lng", "source lng"],
+  "destination_latitude": ["destination latitude", "dst latitude", "dst lat", "destination lat"],
+  "destination_longitude": ["destination longitude", "dst longitude", "dst lon", "destination lon", "dst lng", "destination lng"],
+  "latitude": ["latitude", "lat"],
+  "longitude": ["longitude", "lon", "lng", "long"],
+  "source_country": ["source country", "src country", "srccountry"],
+  "destination_country": ["destination country", "dst country", "dstcountry"],
+  "attack_type": ["attack cat", "attack category", "attack type", "attack name", "event type", "alert type", "threat type"],
+  "severity": ["severity", "threat severity", "alert severity", "priority", "risk level"],
+  "bytes": ["bytes", "total bytes", "byte count", "sbytes", "dbytes", "totlen fwd pkts", "totlen bwd pkts", "total length of fwd packets", "total length of bwd packets", "flow bytes/s", "flow byts/s", "bytes transferred"],
+  "packets": ["packets", "packet count", "pkts", "spkts", "dpkts", "tot fwd pkts", "tot bwd pkts", "total fwd packets", "total backward packets", "flow packets/s", "flow pkts/s"],
+  "duration": ["duration", "dur", "flow duration"]
+}

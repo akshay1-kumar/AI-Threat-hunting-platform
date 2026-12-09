@@ -15,7 +15,7 @@ from src.incident.report_builder import render_html, render_pdf, report_sections
 from src.threat_intelligence.base import ReputationResult, Verdict
 from src.threat_intelligence.ioc_matcher import parse_indicator
 from src.threat_intelligence.service import Enrichment
-from tests.test_genai import detection_context
+from tests.fixtures import detection_context
 from tests.test_soc_dashboard_app import make_smoke_dataset
 
 APP_PATH = str(Path(__file__).resolve().parents[1] / "dashboard" / "app.py")

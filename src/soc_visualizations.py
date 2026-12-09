@@ -214,8 +214,13 @@ def build_geospatial_threats(
     attack_type_filter: str = "All attack types",
     time_range: str = "All records",
     max_events: int = 1200,
+    columns: dict[str, str | None] | None = None,
 ) -> dict:
     """Build map points and routes only from coordinates present in telemetry.
+
+    ``columns`` maps roles (timestamp, source_latitude, ..., destination_country)
+    to columns already validated by ``src.dataset_profile``; without it the
+    columns are found by name.
 
     The map deliberately does not geolocate IPs or invent sample locations.
     A generic latitude/longitude pair becomes a record marker; attack paths are
@@ -265,7 +270,13 @@ def build_geospatial_threats(
     if events.empty:
         return {"available": False, "reason": "No flagged records match the selected filters."}
 
-    timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
+    def role_column(role: str, aliases: tuple[str, ...]) -> str | None:
+        if columns is not None:
+            found = columns.get(role)
+            return found if found in dataset.columns else None
+        return find_traffic_column(dataset, aliases)
+
+    timestamp_column = role_column("timestamp", TIMESTAMP_ALIASES)
     if time_range in TIME_WINDOWS and timestamp_column:
         dayfirst = infer_dayfirst(dataset[timestamp_column])
         event_times = parse_timestamps(events[timestamp_column], dayfirst=dayfirst)
@@ -275,12 +286,12 @@ def build_geospatial_threats(
     if events.empty:
         return {"available": False, "reason": "No flagged records match the selected time range."}
 
-    source_latitude = find_traffic_column(dataset, SOURCE_LATITUDE_ALIASES)
-    source_longitude = find_traffic_column(dataset, SOURCE_LONGITUDE_ALIASES)
-    destination_latitude = find_traffic_column(dataset, DESTINATION_LATITUDE_ALIASES)
-    destination_longitude = find_traffic_column(dataset, DESTINATION_LONGITUDE_ALIASES)
-    generic_latitude = find_traffic_column(dataset, GENERIC_LATITUDE_ALIASES)
-    generic_longitude = find_traffic_column(dataset, GENERIC_LONGITUDE_ALIASES)
+    source_latitude = role_column("source_latitude", SOURCE_LATITUDE_ALIASES)
+    source_longitude = role_column("source_longitude", SOURCE_LONGITUDE_ALIASES)
+    destination_latitude = role_column("destination_latitude", DESTINATION_LATITUDE_ALIASES)
+    destination_longitude = role_column("destination_longitude", DESTINATION_LONGITUDE_ALIASES)
+    generic_latitude = role_column("latitude", GENERIC_LATITUDE_ALIASES)
+    generic_longitude = role_column("longitude", GENERIC_LONGITUDE_ALIASES)
 
     has_source = bool(source_latitude and source_longitude)
     has_destination = bool(destination_latitude and destination_longitude)
@@ -314,10 +325,10 @@ def build_geospatial_threats(
         valid = events[lat_col].between(-90, 90) & events[lon_col].between(-180, 180)
         events.loc[~valid, [lat_col, lon_col]] = np.nan
 
-    source_ip_column = find_traffic_column(dataset, SOURCE_IP_ALIASES)
-    destination_ip_column = find_traffic_column(dataset, DESTINATION_IP_ALIASES)
-    source_country_column = find_traffic_column(dataset, SOURCE_COUNTRY_ALIASES)
-    destination_country_column = find_traffic_column(dataset, DESTINATION_COUNTRY_ALIASES)
+    source_ip_column = role_column("source_ip", SOURCE_IP_ALIASES)
+    destination_ip_column = role_column("destination_ip", DESTINATION_IP_ALIASES)
+    source_country_column = role_column("source_country", SOURCE_COUNTRY_ALIASES)
+    destination_country_column = role_column("destination_country", DESTINATION_COUNTRY_ALIASES)
 
     if "_anomaly_score" in events:
         events = events.sort_values("_anomaly_score", ascending=False, na_position="last")

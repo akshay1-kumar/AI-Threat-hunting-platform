@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from src.genai.safety import sanitize_untrusted
+from src.safe_output import sanitize_untrusted
 from src.threat_intelligence.ioc_matcher import extract_indicators
 from src.timestamps import infer_dayfirst, parse_timestamps
 

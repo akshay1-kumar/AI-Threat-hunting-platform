@@ -140,7 +140,7 @@ class IncidentIdAllocationTests(unittest.TestCase):
 
         from src.incident.evidence_collector import collect_evidence
         from src.incident.incident_manager import IncidentStore
-        from tests.test_genai import detection_context
+        from tests.fixtures import detection_context
 
         with tempfile.TemporaryDirectory() as folder:
             database = Path(folder) / "incidents.sqlite3"
@@ -175,7 +175,7 @@ class IncidentIdAllocationTests(unittest.TestCase):
 
         from src.incident.evidence_collector import collect_evidence
         from src.incident.incident_manager import IncidentStore
-        from tests.test_genai import detection_context
+        from tests.fixtures import detection_context
 
         with tempfile.TemporaryDirectory() as folder:
             store = IncidentStore(Path(folder) / "incidents.sqlite3", audit_path=Path(folder) / "a.jsonl")

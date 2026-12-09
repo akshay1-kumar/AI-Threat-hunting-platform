@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.audit_log import write_audit_event
-from src.genai.safety import sanitize_untrusted
+from src.safe_output import sanitize_untrusted
 
 SEVERITIES = ("Critical", "High", "Medium", "Low")
 STATUSES = ("Open", "Investigating", "Contained", "Resolved", "Closed", "False positive")

@@ -39,14 +39,15 @@ def make_smoke_dataset(rows=120):
 
 
 class SocDashboardAppTests(unittest.TestCase):
-    def test_dashboard_sections_and_neutral_map_render_before_upload(self):
+    def test_no_empty_charts_or_map_before_upload(self):
+        # Dynamic dashboard: nothing is drawn until a dataset supports it.
         app_path = PROJECT_ROOT / "dashboard" / "app.py"
         app = AppTest.from_file(str(app_path)).run(timeout=30)
 
         self.assertFalse([str(error.value) for error in app.exception])
-        self.assertGreaterEqual(len(app.get("plotly_chart")), 1)
-        self.assertTrue(any("Global threat map" in item.value for item in app.subheader))
-        self.assertTrue(any("not live" in item.value for item in app.info))
+        self.assertEqual(len(app.get("plotly_chart")), 0)
+        self.assertFalse(any("Global threat map" in item.value for item in app.subheader))
+        self.assertTrue(any("Upload a CSV dataset to begin" in item.value for item in app.info))
 
     def test_upload_detection_alert_acknowledgement_and_investigation(self):
         app_path = PROJECT_ROOT / "dashboard" / "app.py"

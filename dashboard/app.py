@@ -31,13 +31,8 @@ from src.evaluator import (
     prepare_features,
 )
 from src.soc_visualizations import (
-    DESTINATION_COUNTRY_ALIASES,
-    DESTINATION_IP_ALIASES,
     SEVERITY_COLORS,
     SEVERITY_ORDER,
-    SOURCE_COUNTRY_ALIASES,
-    SOURCE_IP_ALIASES,
-    TIMESTAMP_ALIASES,
     assign_relative_severity,
     build_geospatial_threats,
     find_traffic_column,
@@ -45,6 +40,7 @@ from src.soc_visualizations import (
 )
 from src.soc_dashboard_queue import select_ranked_events_per_severity
 from src.model_comparison import reference_percentiles, signal_strength
+from src.dataset_profile import BENIGN_VALUES, build_profile
 from src.timestamps import infer_dayfirst, parse_timestamps
 from src.run_registry import save_run
 from src.safe_output import csv_export_bytes, escape_markdown
@@ -52,7 +48,6 @@ from dashboard.views.threat_intelligence import render_threat_intelligence_page
 from dashboard.views.mitre_attack import render_mitre_attack_page
 from dashboard.views.mitre_defend import render_mitre_defend_page
 from dashboard.views.model_performance import render_model_performance_page
-from dashboard.views.ai_analyst import render_ai_analyst_page
 from dashboard.views.security_overview import render_security_overview_page
 from dashboard.views.incident_management import render_incident_management_page
 from dashboard.views.reports import render_reports_page
@@ -132,70 +127,6 @@ def render_soc_chart(figure, **options):
 # CONSTANTS
 # =====================================================
 
-BENIGN_VALUES = {
-    "benign",
-    "normal",
-    "0",
-    "0.0",
-}
-
-GENERIC_LABEL_VALUES = BENIGN_VALUES | {
-    "normal traffic",
-    "1",
-    "1.0",
-    "attack",
-    "malicious",
-    "anomaly",
-    "abnormal",
-    "suspicious",
-    "threat",
-}
-
-ATTACK_TYPE_COLUMNS = (
-    "attack_cat",
-    "attack category",
-    "attack_category",
-    "attack type",
-    "attack_type",
-    "attack name",
-    "attack_name",
-    "event type",
-    "event_type",
-    "alert type",
-    "alert_type",
-)
-
-SOURCE_IP_COLUMNS = (
-    "source ip",
-    "source ip address",
-    "src ip",
-    "src_ip",
-    "srcip",
-    "source address",
-    "src address",
-    "src_addr",
-)
-
-ACTIVITY_TIME_COLUMNS = (
-    "timestamp",
-    "time stamp",
-    "datetime",
-    "date time",
-    "event time",
-    "activity time",
-    "stime",
-    "starttime",
-    "start timestamp",
-    "flow start",
-    "flow start time",
-    "start time",
-    "ltime",
-    "endtime",
-    "end timestamp",
-    "ts",
-)
-
-
 def identify_benign_records(df, label_column):
     """Identify benign records using recognised label values."""
 
@@ -212,40 +143,119 @@ def identify_benign_records(df, label_column):
     return labels.isin(BENIGN_VALUES)
 
 
+CAPABILITY_LABELS = {
+    "supports_anomaly_detection": "Anomaly detection",
+    "supports_network_analysis": "Network traffic analysis",
+    "supports_source_destination_analysis": "Source / destination analysis",
+    "supports_timeline_analysis": "Timeline",
+    "supports_attack_distribution": "Attack distribution",
+    "supports_geographical_analysis": "Geographical map",
+}
+FIELD_LABELS = {
+    "source_ip": "Source IP", "destination_ip": "Destination IP", "source_port": "Source port",
+    "destination_port": "Destination port", "protocol": "Protocol", "timestamp": "Timestamp",
+    "source_latitude": "Source latitude", "source_longitude": "Source longitude",
+    "destination_latitude": "Destination latitude", "destination_longitude": "Destination longitude",
+    "latitude": "Latitude", "longitude": "Longitude", "source_country": "Source country",
+    "destination_country": "Destination country", "attack_type": "Attack category",
+    "severity": "Severity", "bytes": "Bytes", "packets": "Packets", "duration": "Duration",
+}
+
+
+def render_capability_panel(profile):
+    """Which analyses this CSV supports, which fields were recognised, and why others are hidden."""
+    supported = [label for key, label in CAPABILITY_LABELS.items() if profile.supports(key)]
+    hidden = [profile.reason(key) for key in CAPABILITY_LABELS if not profile.supports(key)]
+    st.caption("Supported for this file: " + (" · ".join(supported) if supported else "dataset statistics only"))
+    with st.expander(f"Data capabilities · {len(supported)} of {len(CAPABILITY_LABELS)} analyses available"):
+        recognised = [
+            {"Field": FIELD_LABELS.get(role, role), "Column": check.column}
+            for role, check in profile.fields.items() if check.valid
+        ]
+        if recognised:
+            st.dataframe(pd.DataFrame(recognised), hide_index=True, width="stretch")
+        else:
+            st.caption("No network, time, or location fields were recognised.")
+        if profile.label_column:
+            st.caption(f"Label column: {escape_markdown(str(profile.label_column))}")
+        st.caption(
+            f"{len(profile.ml_feature_columns):,} numeric columns are usable as model features. "
+            "Column names are matched using config/column_aliases.json and every match is "
+            "checked against the values (IP format, coordinate ranges, parseable times)."
+        )
+        for reason in hidden:
+            st.caption(escape_markdown(reason))
+        for warning in profile.warnings:
+            st.caption(f"Data quality: {escape_markdown(warning)}")
+
+
+def render_section_links(profile):
+    """Sidebar links to the dashboard sections that this dataset actually renders."""
+    # Same order as the page.
+    sections = [("soc-anomaly-detection", "Detection setup"), ("soc-overview", "Overview"),
+                ("soc-model-performance", "Model Performance")]
+    if profile.supports("supports_geographical_analysis"):
+        sections.append(("soc-global-map", "Global Threat Map"))
+    sections += [
+        ("soc-live-monitoring", "Threat Monitoring*"),
+        ("soc-traffic-analysis", "Network Traffic Analysis"),
+        ("soc-investigation", "Threat Investigation"),
+        ("soc-reports", "Reports &amp; Export"),
+        ("soc-settings", "Settings"),
+    ]
+    links = "\n".join(f'<a href="#{anchor}">{label}</a>' for anchor, label in sections)
+    st.sidebar.markdown("#### Dashboard sections")
+    st.sidebar.markdown(
+        f'<nav aria-label="Dashboard sections" class="soc-nav">{links}</nav>'
+        "<small>*Uploaded dataset alerts; not live telemetry.</small>",
+        unsafe_allow_html=True,
+    )
+
+
+def failure_message(action, error):
+    """User-facing text for a caught exception; details stay in the server log.
+
+    ValueError messages in this project are written for users (validation
+    failures). Anything else is unexpected and its text could expose internals.
+    """
+    if isinstance(error, MemoryError):
+        return f"{action}: not enough memory for this file. Try a smaller sample."
+    if isinstance(error, ValueError) and str(error).strip():
+        return f"{action}: {error}"
+    return f"{action} because of an unexpected error. Details were written to the server log."
+
+
+def current_profile(dataset):
+    """Capability profile of the uploaded dataset (src/dataset_profile.py).
+
+    Built once per upload; a frame without the profiled columns (for example a
+    test frame) gets its own profile.
+    """
+    profile = st.session_state.get("dataset_profile")
+    if profile is not None and all(
+        check.column in dataset.columns for check in profile.fields.values() if check.valid
+    ) and profile.columns <= len(dataset.columns):
+        return profile
+    return build_profile(dataset, label_column=detect_label_column(dataset))
+
+
+def dataset_column(dataset, role):
+    """Column validated for ``role`` (source_ip, timestamp, ...) or None."""
+    if dataset is None:
+        return None
+    column = current_profile(dataset).column(role)
+    return column if column in dataset.columns else None
+
+
 def find_attack_type_column(df, label_column=None):
-    """Find an explicit attack category or a multi-class label column."""
-    columns_by_name = {normalize_column_name(column): column for column in df.columns}
-    for candidate in ATTACK_TYPE_COLUMNS:
-        normalized_candidate = normalize_column_name(candidate)
-        if normalized_candidate in columns_by_name:
-            return columns_by_name[normalized_candidate]
-
-    if label_column is not None and label_column in df.columns:
-        # A two-class label such as BENIGN/PortScan still names the attack.
-        # Only generic binary values (BENIGN/ATTACK, 0/1) lack a category.
-        distinct_values = {
-            str(value).strip().lower()
-            for value in df[label_column].dropna().unique()
-        } - {""}
-        if len(distinct_values) > 2 or not distinct_values <= GENERIC_LABEL_VALUES:
-            return label_column
-
-    return None
+    """Attack category column: explicit category, or a label naming attacks."""
+    return dataset_column(df, "attack_type")
 
 
 def normalize_column_name(column):
     return " ".join(
         str(column).strip().lower().replace("_", " ").replace("-", " ").split()
     )
-
-
-def find_column_by_aliases(df, aliases):
-    columns_by_name = {normalize_column_name(column): column for column in df.columns}
-    for alias in aliases:
-        column = columns_by_name.get(normalize_column_name(alias))
-        if column is not None:
-            return column
-    return None
 
 
 def display_record_value(value):
@@ -386,8 +396,8 @@ def render_investigation_documentation(
     case_key,
 ):
     """Show and save the requested investigation fields for the selected row."""
-    source_column = find_column_by_aliases(dataset, SOURCE_IP_COLUMNS)
-    time_column = find_column_by_aliases(dataset, ACTIVITY_TIME_COLUMNS)
+    source_column = dataset_column(dataset, "source_ip")
+    time_column = dataset_column(dataset, "timestamp")
     source_ip = (
         display_record_value(record[source_column])
         if source_column is not None
@@ -398,7 +408,7 @@ def render_investigation_documentation(
         if time_column is not None
         else "Not provided by dataset"
     )
-    destination_column = find_traffic_column(dataset, DESTINATION_IP_ALIASES)
+    destination_column = dataset_column(dataset, "destination_ip")
     destination_ip = (
         display_record_value(record[destination_column])
         if destination_column is not None
@@ -463,15 +473,16 @@ def render_investigation_documentation(
     )
 
 
-def render_attack_type_distribution(dataset, flagged_indices, label_column):
-    """Show dataset-provided attack labels for records flagged by the model."""
+def render_attack_type_distribution(dataset, flagged_indices, label_column, heading):
+    """Show dataset-provided attack labels for records flagged by the model.
+
+    Rendered (heading included) only when the profile found an attack category;
+    a binary label alone cannot identify the attack type.
+    """
     attack_type_column = find_attack_type_column(dataset, label_column)
     if attack_type_column is None:
-        st.info(
-            "This dataset does not provide a specific attack category. "
-            "A binary label alone cannot identify the attack type."
-        )
         return
+    st.markdown(f"#### {heading}")
 
     labels = (
         dataset.loc[flagged_indices, attack_type_column]
@@ -516,7 +527,14 @@ def render_attack_type_distribution(dataset, flagged_indices, label_column):
 
 
 def render_global_threat_map(dataset, results, label_column):
-    """Render a global view using only coordinates supplied by the dataset."""
+    """Render a global view using only coordinates supplied by the dataset.
+
+    Nothing is drawn unless the capability profile found valid coordinate
+    pairs; an empty world map would suggest data that does not exist.
+    """
+    profile = current_profile(dataset)
+    if not profile.supports("supports_geographical_analysis"):
+        return
     st.markdown('<div id="soc-global-map"></div>', unsafe_allow_html=True)
     st.subheader("Global Threat Map", icon=":material/public:")
     st.caption(
@@ -543,13 +561,15 @@ def render_global_threat_map(dataset, results, label_column):
             ["All attack types", *attack_options],
             key="map_attack_filter",
         )
-    with map_filter_cols[1]:
-        time_choice = st.selectbox(
-            "Time range",
-            ["All records", "Last 1 hour in file", "Last 24 hours in file", "Last 7 days in file"],
-            key="map_time_filter",
-            help="Relative to the newest timestamp in this uploaded file; this is not a live clock.",
-        )
+    time_choice = "All records"
+    if profile.supports("supports_timeline_analysis"):
+        with map_filter_cols[1]:
+            time_choice = st.selectbox(
+                "Time range",
+                ["All records", "Last 1 hour in file", "Last 24 hours in file", "Last 7 days in file"],
+                key="map_time_filter",
+                help="Relative to the newest timestamp in this uploaded file; this is not a live clock.",
+            )
     map_data = build_geospatial_threats(
         dataset,
         results,
@@ -557,6 +577,7 @@ def render_global_threat_map(dataset, results, label_column):
         attack_type_column=attack_column,
         attack_type_filter=attack_choice,
         time_range=time_choice,
+        columns={role: profile.column(role) for role in profile.fields},
     )
     with map_filter_cols[2]:
         if map_data.get("available"):
@@ -565,10 +586,9 @@ def render_global_threat_map(dataset, results, label_column):
                 f"{map_data['filtered_event_count']:,}",
                 help="Only flagged CSV records with valid supplied coordinates are plotted.",
             )
-    if time_choice != "All records" and not map_data.get("timestamp_column"):
-        st.caption("No recognized timestamp column was found; the map time filter cannot be applied.")
     if not map_data.get("available"):
-        st.info(map_data.get("reason", "Map data is unavailable."))
+        st.info(map_data.get("reason", "No flagged records with coordinates match these filters."))
+        return
 
     map_selection = render_soc_chart(
         make_global_threat_map(map_data),
@@ -580,8 +600,6 @@ def render_global_threat_map(dataset, results, label_column):
         selection_mode="points",
         config={"displaylogo": False, "scrollZoom": True},
     )
-    if not map_data.get("available"):
-        return
     selected_map_points = map_selection.selection.points
     if selected_map_points:
         selected_customdata = selected_map_points[-1].get("customdata", [])
@@ -629,72 +647,6 @@ def render_global_threat_map(dataset, results, label_column):
             render_soc_chart(country_fig, width="stretch", theme="streamlit", key="country_threat_chart")
 
 
-def render_dashboard_placeholder(total_records=None):
-    """Keep the SOC workspace visible before analysis without inventing metrics."""
-    record_display = "—" if total_records is None else f"{total_records:,}"
-    st.markdown('<div id="soc-overview"></div>', unsafe_allow_html=True)
-    st.subheader("Detection summary", icon=":material/analytics:")
-    overview = st.columns(4)
-    overview[0].metric("Dataset records", record_display)
-    overview[1].metric("Detection status", "Awaiting run")
-    overview[2].metric("Prediction rate", "—")
-    overview[3].metric("Held-out accuracy", "Unavailable")
-    st.caption(
-        "Accuracy requires labelled held-out evaluation. Prediction rate and threat counts appear after detection runs."
-    )
-
-    st.markdown("#### Threat severity triage")
-    severity = st.columns(4)
-    for column, name in zip(severity, ("Critical", "High", "Medium", "Low")):
-        column.metric(name, "—")
-
-    st.markdown('<div id="soc-global-map"></div>', unsafe_allow_html=True)
-    st.subheader("Global threat map", icon=":material/public:")
-    st.caption(
-        "Dataset analysis only · country outlines use bundled Natural Earth data. Threat markers require latitude/longitude fields in the CSV; no IP geolocation or simulated attack data is added."
-    )
-    render_soc_chart(
-        make_global_threat_map({
-            "available": False,
-            "reason": "Upload geolocated telemetry and run detection to display mapped events.",
-        }),
-        width="stretch",
-        theme="streamlit",
-        key="soc_global_threat_map_placeholder",
-        alt="Neutral world map with country boundaries; no threat locations are plotted before analysis.",
-        config={"displaylogo": False, "scrollZoom": True},
-    )
-
-    st.markdown('<div id="soc-live-monitoring"></div>', unsafe_allow_html=True)
-    st.subheader("Threat monitoring", icon=":material/notifications_active:")
-    st.info("Dataset analysis · not live. Upload a CSV and run detection to populate the alert queue and history.")
-
-    st.markdown('<div id="soc-anomaly-detection"></div>', unsafe_allow_html=True)
-    st.subheader("AI anomaly detection", icon=":material/troubleshoot:")
-    st.caption("Detection controls and a progress view are shown after a dataset is loaded.")
-    st.markdown('<div id="soc-pytorch"></div>', unsafe_allow_html=True)
-    st.caption("PyTorch autoencoder training is available from the detection model selector after upload.")
-
-    st.markdown('<div id="soc-investigation"></div>', unsafe_allow_html=True)
-    st.subheader("Threat investigation & remedies", icon=":material/manage_search:")
-    st.info("Investigation records, event context, and response guidance appear after a detection run.")
-
-    st.markdown('<div id="soc-traffic-analysis"></div>', unsafe_allow_html=True)
-    st.subheader("Network traffic analysis", icon=":material/show_chart:")
-    st.caption("Severity scatter plots, anomaly distributions, traffic trends, and attack categories are waiting for analyzed records.")
-
-    st.markdown('<div id="soc-model-performance"></div>', unsafe_allow_html=True)
-    st.subheader("Model performance", icon=":material/monitoring:")
-    st.info("No accuracy is inferred for unsupervised detection. Run a labelled held-out evaluation to measure performance.")
-
-    st.markdown('<div id="soc-reports"></div>', unsafe_allow_html=True)
-    st.subheader("Reports & export", icon=":material/description:")
-    st.caption("A CSV report becomes available after detection or held-out evaluation.")
-    st.markdown('<div id="soc-settings"></div>', unsafe_allow_html=True)
-    st.subheader("Settings", icon=":material/settings:")
-    st.caption("Model, reference sampling, and threshold settings are available once a dataset is loaded.")
-
-
 def render_alert_monitoring(dataset, results, label_column):
     """Render dataset-derived alerts with per-record acknowledgement and triage actions."""
     st.markdown('<div id="soc-live-monitoring"></div>', unsafe_allow_html=True)
@@ -704,9 +656,9 @@ def render_alert_monitoring(dataset, results, label_column):
         "to a live event stream and does not automatically block traffic."
     )
 
-    source_column = find_traffic_column(dataset, SOURCE_IP_ALIASES)
-    destination_column = find_traffic_column(dataset, DESTINATION_IP_ALIASES)
-    timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
+    source_column = dataset_column(dataset, "source_ip")
+    destination_column = dataset_column(dataset, "destination_ip")
+    timestamp_column = dataset_column(dataset, "timestamp")
     attack_column = find_attack_type_column(dataset, label_column)
     source_columns = [
         column for column in (source_column, destination_column, timestamp_column, attack_column)
@@ -901,7 +853,7 @@ def render_alert_monitoring(dataset, results, label_column):
                 detail_cols[2].markdown(
                     f"Source: {escape_markdown(display_record_value(event[source_column]))}"
                     if source_column
-                    else "Source IP: not in this CSV"
+                    else "Source IP: not available in this CSV"
                 )
                 detail_cols[3].markdown(
                     f"Score: {float(event['_model_anomaly_score']):.5f}"
@@ -987,7 +939,7 @@ def render_model_activity(dataset, results, training_history=None):
             )
             render_soc_chart(score_fig, width="stretch", theme="streamlit", key="anomaly_score_distribution")
 
-    timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
+    timestamp_column = dataset_column(dataset, "timestamp")
     if timestamp_column:
         times = parse_timestamps(
             dataset.loc[results.index, timestamp_column],
@@ -1009,7 +961,7 @@ def render_model_activity(dataset, results, training_history=None):
             st.markdown("#### Flagged activity over time · uploaded file")
             render_soc_chart(fig, width="stretch", theme="streamlit", key="flagged_activity_timeline")
 
-    source_column = find_traffic_column(dataset, SOURCE_IP_ALIASES)
+    source_column = dataset_column(dataset, "source_ip")
     if source_column:
         source_counts = (
             dataset.loc[results.index[results["prediction"] == -1], source_column]
@@ -1030,8 +982,8 @@ def render_model_activity(dataset, results, training_history=None):
 
     country_columns = [
         column for column in (
-            find_traffic_column(dataset, SOURCE_COUNTRY_ALIASES),
-            find_traffic_column(dataset, DESTINATION_COUNTRY_ALIASES),
+            dataset_column(dataset, "source_country"),
+            dataset_column(dataset, "destination_country"),
         ) if column is not None
     ]
     if country_columns:
@@ -1323,9 +1275,9 @@ def build_soc_control_room_data(
     model_name,
 ):
     """Pass a small, JSON-safe view of actual model results to the React UI."""
-    source_column = find_traffic_column(dataset, SOURCE_IP_ALIASES)
-    destination_column = find_traffic_column(dataset, DESTINATION_IP_ALIASES)
-    timestamp_column = find_traffic_column(dataset, TIMESTAMP_ALIASES)
+    source_column = dataset_column(dataset, "source_ip")
+    destination_column = dataset_column(dataset, "destination_ip")
+    timestamp_column = dataset_column(dataset, "timestamp")
     attack_type_column = find_attack_type_column(dataset, label_column)
     duration_column = find_traffic_column(
         dataset, ("Flow Duration", "flow_duration", "duration", "dur")
@@ -1841,11 +1793,6 @@ def render_supervised_investigation(df, evaluation):
 # SESSION STATE
 # =====================================================
 
-DESTINATION_PORT_ALIASES = (
-    "destination port", "dst port", "dport", "dsport", "dst_port", "destination_port",
-)
-
-
 def mitre_context(dataset):
     """Columns and results the ATT&CK/D3FEND pages need for the current run."""
     results = st.session_state.get("detection_results")
@@ -1857,14 +1804,14 @@ def mitre_context(dataset):
         "results": results,
         "fingerprint": st.session_state.get("dataset_fingerprint"),
         "attack_type_column": find_attack_type_column(dataset, label_column),
-        "source_ip_column": find_traffic_column(dataset, SOURCE_IP_ALIASES),
-        "destination_port_column": find_traffic_column(dataset, DESTINATION_PORT_ALIASES),
-        "timestamp_column": find_traffic_column(dataset, TIMESTAMP_ALIASES),
+        "source_ip_column": dataset_column(dataset, "source_ip"),
+        "destination_port_column": dataset_column(dataset, "destination_port"),
+        "timestamp_column": dataset_column(dataset, "timestamp"),
     }
 
 
-def analyst_context(dataset, dataset_name):
-    """Facts the AI analyst may use: the current detection run and its mappings."""
+def detection_run_context(dataset, dataset_name):
+    """The current detection run and its mappings, for incidents and the overview."""
     results = st.session_state.get("detection_results")
     if dataset is None or results is None:
         return None
@@ -1885,10 +1832,10 @@ def analyst_context(dataset, dataset_name):
         ),
         "columns": {
             "attack_type": find_attack_type_column(dataset, label_column),
-            "source_ip": find_traffic_column(dataset, SOURCE_IP_ALIASES),
-            "destination_ip": find_traffic_column(dataset, DESTINATION_IP_ALIASES),
-            "destination_port": find_traffic_column(dataset, DESTINATION_PORT_ALIASES),
-            "timestamp": find_traffic_column(dataset, TIMESTAMP_ALIASES),
+            "source_ip": dataset_column(dataset, "source_ip"),
+            "destination_ip": dataset_column(dataset, "destination_ip"),
+            "destination_port": dataset_column(dataset, "destination_port"),
+            "timestamp": dataset_column(dataset, "timestamp"),
         },
     }
 
@@ -1896,32 +1843,22 @@ def analyst_context(dataset, dataset_name):
 def data_coverage(dataset):
     """Which optional fields the uploaded CSV provides (for the overview)."""
     label_column = st.session_state.get("cached_label_column") or detect_label_column(dataset)
-    from src.soc_visualizations import (
-        DESTINATION_LATITUDE_ALIASES, DESTINATION_LONGITUDE_ALIASES,
-        GENERIC_LATITUDE_ALIASES, GENERIC_LONGITUDE_ALIASES,
-        SOURCE_LATITUDE_ALIASES, SOURCE_LONGITUDE_ALIASES,
-    )
-
-    latitude = find_traffic_column(
-        dataset, SOURCE_LATITUDE_ALIASES + DESTINATION_LATITUDE_ALIASES + GENERIC_LATITUDE_ALIASES
-    )
-    longitude = find_traffic_column(
-        dataset, SOURCE_LONGITUDE_ALIASES + DESTINATION_LONGITUDE_ALIASES + GENERIC_LONGITUDE_ALIASES
-    )
+    pairs = current_profile(dataset).coordinate_pairs
     return {
         "label_column": label_column,
         "attack_type_column": find_attack_type_column(dataset, label_column),
-        "source_ip_column": find_traffic_column(dataset, SOURCE_IP_ALIASES),
-        "destination_ip_column": find_traffic_column(dataset, DESTINATION_IP_ALIASES),
-        "destination_port_column": find_traffic_column(dataset, DESTINATION_PORT_ALIASES),
-        "timestamp_column": find_traffic_column(dataset, TIMESTAMP_ALIASES),
-        "geo_columns": f"{latitude}, {longitude}" if latitude and longitude else None,
+        "source_ip_column": dataset_column(dataset, "source_ip"),
+        "destination_ip_column": dataset_column(dataset, "destination_ip"),
+        "destination_port_column": dataset_column(dataset, "destination_port"),
+        "timestamp_column": dataset_column(dataset, "timestamp"),
+        "geo_columns": "; ".join(f"{lat}, {lon}" for lat, lon in pairs) or None,
     }
 
 
 def clear_detection_state():
     keys = [
         "uploaded_dataset",
+        "dataset_profile",
         "dataset_missing_value_count",
         "feature_cache_fingerprint",
         "cached_selected_features",
@@ -1962,8 +1899,6 @@ def clear_detection_state():
         "mitre_mapping_report",
         "dataset_sha256",
         "model_agreement",
-        "ai_history",
-        "ai_report",
         "incident_prefill",
         "incident_records",
         "incident_pdf",
@@ -1971,6 +1906,18 @@ def clear_detection_state():
     ]
 
     for key in keys:
+        st.session_state.pop(key, None)
+
+    # Widgets whose options or targets come from the previous dataset (filters,
+    # scatter axes, per-record notes and buttons, extracted IOCs) must not carry
+    # stale values into the next upload.
+    dataset_widget_prefixes = (
+        "map_", "monitor_", "investigation_", "anomaly_scatter", "supervised_scatter",
+        "torch_eval_scatter", "soc_ack_", "soc_investigate_", "popup_", "record_d3fend_",
+        "incident_from_", "save_investigation_record_", "download_investigation_record_",
+        "cti_extracted", "cti_last_enrichments", "incident_selected",
+    )
+    for key in [key for key in st.session_state if str(key).startswith(dataset_widget_prefixes)]:
         st.session_state.pop(key, None)
 
 
@@ -2109,7 +2056,7 @@ def render_supervised_evaluation(df, label_column):
         except Exception as error:
             LOGGER.exception("Supervised evaluation failed")
             st.session_state.pop("supervised_evaluation", None)
-            st.error(f"Supervised evaluation failed: {error}")
+            st.error(failure_message("Supervised evaluation failed", error))
 
     result = st.session_state.get("supervised_evaluation")
     if not result:
@@ -2216,11 +2163,8 @@ def render_supervised_evaluation(df, label_column):
     else:
         st.success("No held-out traffic records were predicted as suspicious.")
 
-    st.markdown("#### Attack Types Among Flagged Test Records")
     render_attack_type_distribution(
-        df,
-        suspicious_indices,
-        label_column,
+        df, suspicious_indices, label_column, "Attack types among flagged test records"
     )
 
     test_plot_features = df.loc[
@@ -2320,7 +2264,7 @@ def render_torch_evaluation(df, label_column):
         except Exception as error:
             LOGGER.exception("PyTorch held-out evaluation failed")
             st.session_state.pop("torch_evaluation", None)
-            st.error(f"PyTorch evaluation failed: {error}")
+            st.error(failure_message("PyTorch evaluation failed", error))
 
     result = st.session_state.get("torch_evaluation")
     if not result:
@@ -2410,8 +2354,9 @@ def render_torch_evaluation(df, label_column):
     else:
         st.success("No held-out traffic records crossed the validation-selected threshold.")
 
-    st.markdown("#### Dataset-provided attack labels among flagged test rows")
-    render_attack_type_distribution(df, suspicious_indices, label_column)
+    render_attack_type_distribution(
+        df, suspicious_indices, label_column, "Dataset-provided attack labels among flagged test rows"
+    )
     test_plot_features = df.loc[predictions.index, result["selected_features"]]
     render_traffic_scatter(
         test_plot_features,
@@ -2566,7 +2511,6 @@ APP_PAGES = {
     "Threat Intelligence": ("Intelligence", "IOC reputation, watchlist, STIX export"),
     "MITRE ATT&CK": ("Intelligence", "Technique mapping, matrix, timeline"),
     "MITRE D3FEND": ("Respond", "Defensive countermeasures"),
-    "AI Security Analyst": ("Analyse", "Grounded explanations and report drafts"),
     "Model Performance": ("Analyse", "Confidence, model agreement, saved runs"),
     "Incident Management": ("Respond", "Incidents, evidence, decisions, PDF/HTML reports"),
     "Reports & Analytics": ("Respond", "Incident statistics and exports"),
@@ -2581,27 +2525,6 @@ compact_nav = st.sidebar.toggle("Compact sidebar", value=False, key="compact_nav
 show_acknowledged_alerts = st.sidebar.toggle(
     "Show acknowledged alerts", value=True, key="show_acknowledged_alerts"
 )
-# Section links only exist on the Threat Dashboard; elsewhere they would be dead.
-if current_page == "Threat Dashboard":
-    st.sidebar.markdown("#### Dashboard sections")
-    st.sidebar.markdown(
-        """
-        <nav aria-label="Dashboard sections" class="soc-nav">
-          <a href="#soc-overview">Overview</a>
-          <a href="#soc-global-map">Global Threat Map</a>
-          <a href="#soc-live-monitoring">Live Threat Monitoring*</a>
-          <a href="#soc-anomaly-detection">AI Anomaly Detection</a>
-          <a href="#soc-pytorch">PyTorch Model Training</a>
-          <a href="#soc-investigation">Threat Investigation</a>
-          <a href="#soc-traffic-analysis">Network Traffic Analysis</a>
-          <a href="#soc-model-performance">Model Performance</a>
-          <a href="#soc-reports">Reports &amp; Export</a>
-          <a href="#soc-settings">Settings</a>
-        </nav>
-        <small>*Uploaded dataset alerts; not live telemetry.</small>
-        """,
-        unsafe_allow_html=True,
-    )
 if compact_nav:
     st.markdown(
         """<style>
@@ -2653,8 +2576,6 @@ if uploaded_file is None:
         render_mitre_defend_page(None)
     elif current_page == "Model Performance":
         render_model_performance_page(None)
-    elif current_page == "AI Security Analyst":
-        render_ai_analyst_page(None)
     elif current_page == "Security Overview":
         render_security_overview_page(None, None, None)
     elif current_page == "Incident Management":
@@ -2668,8 +2589,12 @@ if uploaded_file is None:
             "Flagged records and response guidance will appear here."
         )
     else:
-        st.info("Upload a CSV dataset to begin threat detection.")
-        render_dashboard_placeholder()
+        st.info(
+            "Upload a CSV dataset to begin. The dashboard then shows only the analyses the file "
+            "supports: for example, the map needs latitude/longitude columns and the timeline "
+            "needs timestamps.",
+            icon=":material/upload_file:",
+        )
 
     st.stop()
 
@@ -2701,9 +2626,11 @@ try:
             with uploaded_file.getbuffer() as upload_view:
                 st.session_state["dataset_sha256"] = hashlib.sha256(upload_view).hexdigest()
             df = load_csv(uploaded_file)
-            missing_value_count = int(df.isna().sum().sum())
+            load_status.update(label="Checking which analyses this CSV supports…")
+            profile = build_profile(df, label_column=detect_label_column(df))
             st.session_state["uploaded_dataset"] = df
-            st.session_state["dataset_missing_value_count"] = missing_value_count
+            st.session_state["dataset_profile"] = profile
+            st.session_state["dataset_missing_value_count"] = profile.missing_cells
             load_status.update(
                 label=f"CSV loaded · {len(df):,} records · {len(df.columns):,} columns",
                 state="complete",
@@ -2717,13 +2644,18 @@ try:
         f"{uploaded_file.name} · {getattr(uploaded_file, 'size', 0) / (1024 * 1024):.1f} MiB · parsed once for this upload"
     )
 
-except Exception as error:
-    LOGGER.exception("Dataset load failed")
-
+except ValueError as error:
+    # load_csv raises ValueError with a user-facing explanation.
+    LOGGER.warning("Dataset rejected: %s", error)
     clear_detection_state()
-
     st.error(f"Unable to load dataset: {error}")
+    st.stop()
 
+except Exception:
+    LOGGER.exception("Dataset load failed")
+    clear_detection_state()
+    st.error("Unable to load dataset: the file could not be read as a CSV. Check that it is a "
+             "comma-separated text file and try again.")
     st.stop()
 
 
@@ -2738,12 +2670,8 @@ if current_page in ("MITRE ATT&CK", "MITRE D3FEND"):
     page_renderer(mitre_context(df))
     st.stop()
 
-if current_page == "AI Security Analyst":
-    render_ai_analyst_page(analyst_context(df, uploaded_file.name))
-    st.stop()
-
 if current_page == "Incident Management":
-    render_incident_management_page(analyst_context(df, uploaded_file.name))
+    render_incident_management_page(detection_run_context(df, uploaded_file.name))
     st.stop()
 
 if current_page == "Reports & Analytics":
@@ -2752,7 +2680,7 @@ if current_page == "Reports & Analytics":
 
 if current_page == "Security Overview":
     render_security_overview_page(
-        df, analyst_context(df, uploaded_file.name), data_coverage(df)
+        df, detection_run_context(df, uploaded_file.name), data_coverage(df)
     )
     st.stop()
 
@@ -2814,15 +2742,13 @@ if current_page == "Investigate Threats & Remedies":
 
 st.subheader("Dataset overview", icon=":material/dataset:")
 
-col1, col2, col3 = st.columns(3)
-
-col1.metric("Total Records", f"{len(df):,}")
-col2.metric("Total Columns", len(df.columns))
-
-col3.metric(
-    "Missing Values",
-    f"{st.session_state['dataset_missing_value_count']:,}"
-)
+dataset_profile = current_profile(df)
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Total Records", f"{dataset_profile.rows:,}")
+col2.metric("Total Columns", dataset_profile.columns)
+col3.metric("Missing Values", f"{dataset_profile.missing_cells:,}")
+col4.metric("Duplicate Rows", f"{dataset_profile.duplicate_rows:,}")
+render_capability_panel(dataset_profile)
 
 with st.expander("Preview Uploaded Dataset"):
 
@@ -2830,6 +2756,12 @@ with st.expander("Preview Uploaded Dataset"):
         df.head(10),
         width="stretch"
     )
+
+
+if not dataset_profile.supports("supports_anomaly_detection"):
+    st.warning(dataset_profile.reason("supports_anomaly_detection"), icon=":material/block:")
+    st.caption("Detection and model evaluation are hidden for this file. Upload a CSV with numeric traffic features.")
+    st.stop()
 
 
 # =====================================================
@@ -2879,7 +2811,7 @@ try:
 except Exception as error:
     LOGGER.exception("Feature selection failed")
 
-    st.error(f"Feature selection failed: {error}")
+    st.error(failure_message("Feature selection failed", error))
 
     st.stop()
 
@@ -3314,7 +3246,7 @@ if st.button(
             st.session_state["detection_info"]["run_id"] = run_id
         except Exception as error:
             LOGGER.exception("Saving the run configuration failed")
-            st.warning(f"The run configuration could not be saved: {error}")
+            st.warning(failure_message("The run configuration could not be saved", error))
         if torch_model is not None:
             st.session_state["torch_detection_model"] = torch_model
             st.session_state["torch_training_history"] = torch_history
@@ -3329,7 +3261,7 @@ if st.button(
     except Exception as error:
         LOGGER.exception("Threat detection failed")
 
-        st.error(f"Threat detection failed: {error}")
+        st.error(failure_message("Threat detection failed", error))
 
 
 # =====================================================
@@ -3339,7 +3271,6 @@ if st.button(
 if "detection_results" not in st.session_state:
 
     st.info("Click Start Threat Detection to analyse the dataset.")
-    render_dashboard_placeholder(len(df))
 
     st.stop()
 
@@ -3364,6 +3295,9 @@ detection_features = st.session_state["detection_features"]
 benign_reference = st.session_state["benign_reference"]
 
 original_dataset = st.session_state["original_dataset"]
+# Section links appear once results exist, and only for sections that render.
+if current_page == "Threat Dashboard":
+    render_section_links(current_profile(original_dataset))
 
 
 # =====================================================
@@ -3493,7 +3427,7 @@ if labels_are_usable and not saved_evaluation:
             )
         except Exception as error:
             LOGGER.exception("Held-out accuracy calculation failed")
-            st.session_state["heldout_accuracy_error"] = str(error)
+            st.session_state["heldout_accuracy_error"] = failure_message("Held-out accuracy could not be computed", error)
 
 if st.session_state.get("heldout_accuracy_error"):
     st.warning(
@@ -3630,48 +3564,37 @@ render_traffic_scatter(
     title="Traffic Scatter Plot by Severity",
 )
 
-chart_col1, chart_col2 = st.columns(2)
+st.markdown("#### Threat Severity Breakdown")
 
-with chart_col1:
+classification_data = pd.DataFrame(
+    {
+        "Severity": ["Critical", "High", "Medium", "Low", "Normal"],
+        "Records": [
+            critical_count,
+            high_count,
+            medium_count,
+            low_count,
+            normal_count,
+        ],
+    }
+)
 
-    st.markdown("#### Threat Severity Breakdown")
+severity_fig = px.bar(
+    classification_data,
+    x="Severity", y="Records", color="Severity",
+    color_discrete_map=SEVERITY_COLORS,
+    category_orders={"Severity": [*SEVERITY_ORDER, "Normal"]},
+)
+severity_fig.update_layout(
+    height=360, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+    font_color="#D7E4F5", showlegend=False,
+)
+render_soc_chart(severity_fig, width="stretch", theme="streamlit", key="severity_breakdown")
 
-    classification_data = pd.DataFrame(
-        {
-            "Severity": ["Critical", "High", "Medium", "Low", "Normal"],
-            "Records": [
-                critical_count,
-                high_count,
-                medium_count,
-                low_count,
-                normal_count,
-            ],
-        }
-    )
 
-    severity_fig = px.bar(
-        classification_data,
-        x="Severity", y="Records", color="Severity",
-        color_discrete_map=SEVERITY_COLORS,
-        category_orders={"Severity": [*SEVERITY_ORDER, "Normal"]},
-    )
-    severity_fig.update_layout(
-        height=360, margin={"l": 8, "r": 8, "t": 8, "b": 8},
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font_color="#D7E4F5", showlegend=False,
-    )
-    render_soc_chart(severity_fig, width="stretch", theme="streamlit", key="severity_breakdown")
-
-with chart_col2:
-
-    st.markdown("#### Anomaly Score Distribution")
-    st.caption("Interactive anomaly score distribution and activity timeline are shown above.")
-
-st.markdown("#### Attack Types Among Flagged Records")
 render_attack_type_distribution(
-    original_dataset,
-    suspicious_results.index,
-    label_column,
+    original_dataset, suspicious_results.index, label_column, "Attack types among flagged records"
 )
 
 if st.session_state.get("torch_detection_model") is not None and suspicious_count:
@@ -3700,7 +3623,7 @@ if st.session_state.get("torch_detection_model") is not None and suspicious_coun
             )
         except Exception as error:
             LOGGER.exception("Feature reconstruction analysis failed")
-            st.warning(f"Feature reconstruction analysis failed: {error}")
+            st.warning(failure_message("Feature reconstruction analysis failed", error))
 
     feature_error_summary = st.session_state.get("torch_feature_error_summary")
     if feature_error_summary is not None:
@@ -3845,15 +3768,9 @@ with st.container(border=True):
     settings_cols[0].metric("Analysis model", last_detection_info.get("model_name", "Not run"))
     settings_cols[1].metric(
         "Timestamp field",
-        find_traffic_column(original_dataset, TIMESTAMP_ALIASES) or "Not available",
+        dataset_column(original_dataset, "timestamp") or "Not available",
     )
-    has_geo = (
-        find_traffic_column(original_dataset, ("source latitude", "source_latitude", "src latitude", "src_lat"))
-        and find_traffic_column(original_dataset, ("source longitude", "source_longitude", "src longitude", "src_lon"))
-    ) or (
-        find_traffic_column(original_dataset, ("latitude", "lat"))
-        and find_traffic_column(original_dataset, ("longitude", "lon", "lng"))
-    )
+    has_geo = current_profile(original_dataset).supports("supports_geographical_analysis")
     settings_cols[2].metric("Geolocation", "Provided" if has_geo else "Not provided")
     st.caption(
         "Detection runs on the uploaded dataset snapshot. Severity is a relative triage tier. "

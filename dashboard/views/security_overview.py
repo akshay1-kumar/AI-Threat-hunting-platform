@@ -186,6 +186,6 @@ def render_security_overview_page(dataset, context: dict | None, coverage: dict 
         ("Threat Dashboard", "Detection & alerts"),
         ("MITRE ATT&CK", "ATT&CK matrix"),
         ("Threat Intelligence", "Threat intelligence"),
-        ("AI Security Analyst", "AI analyst"),
+        ("Incident Management", "Incidents"),
     )):
         _goto(page, label, f"overview_link_{page}", column)

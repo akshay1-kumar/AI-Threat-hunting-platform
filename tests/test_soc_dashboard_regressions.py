@@ -61,7 +61,8 @@ class DashboardRegressionTests(unittest.TestCase):
         texts = page_text(app)
 
         self.assertFalse(any("Source: nan" in text or "Destination: nan" in text for text in texts))
-        self.assertTrue(any("Source: Not provided" in text for text in texts))
+        # A column that is 0.5% filled is not accepted as the source IP field.
+        self.assertTrue(any("Source IP: not available in this CSV" in text for text in texts))
 
     def test_numeric_label_column_is_not_used_as_a_model_feature(self):
         frame = make_smoke_dataset(200).drop(columns=["Label", "Attack Type"])
@@ -139,7 +140,7 @@ class AlertContextRegressionTests(unittest.TestCase):
         self.assertTrue(any("no source or destination IP address columns" in i.value for i in app.info))
         cards = [m.value for m in app.markdown if m.value.startswith("Source")]
         self.assertTrue(cards)
-        self.assertTrue(all(card == "Source IP: not in this CSV" for card in cards))
+        self.assertTrue(all(card == "Source IP: not available in this CSV" for card in cards))
 
     def test_benign_labelled_alerts_are_described_and_attack_filter_works(self):
         app = run_detection(labelled_flows())

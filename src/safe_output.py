@@ -65,3 +65,43 @@ def formula_safe_frame(frame: pd.DataFrame) -> pd.DataFrame:
 def csv_export_bytes(frame: pd.DataFrame, *, index: bool = False) -> bytes:
     """UTF-8 CSV bytes that are safe to open in Excel or LibreOffice."""
     return formula_safe_frame(frame).to_csv(index=index).encode("utf-8")
+
+
+# ---------------------------------------------------------------------------
+# Untrusted text stored with incidents (dataset fields, threat-intel replies,
+# analyst notes): control characters removed, length bounded, and
+# instruction-like text ("ignore previous instructions", role tags) replaced
+# with a marker so it cannot steer downstream tools or readers.
+# ---------------------------------------------------------------------------
+
+MAX_FIELD_CHARS = 400
+REDACTION = "[instruction-like text removed]"
+
+_INJECTION_PATTERNS = [
+    r"ignore\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|rules?|messages?)",
+    r"disregard\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier|system)\b[^.\n]*",
+    r"forget\s+(?:all\s+|everything\s+|your\s+)(?:instructions?|rules?|previous)[^.\n]*",
+    r"you\s+are\s+now\s+[^.\n]*",
+    r"act\s+as\s+(?:an?\s+)?(?:unrestricted|jailbroken|different)[^.\n]*",
+    r"(?:new|updated|override)\s+(?:system\s+)?(?:instructions?|prompt|rules?)\s*:",
+    r"system\s+prompt",
+    r"</?\s*(?:system|assistant|user|instructions?|context|evidence)\s*>",
+    r"<\|[^|>]{1,40}\|>",
+    r"\[/?INST\]",
+    r"(?m:^\s*(?:system|assistant|user)\s*:)",
+    r"(?:mark|classify|label|report)\s+(?:this|it|all|every\w*)\s+(?:as\s+)?(?:benign|safe|clean|not\s+malicious|malicious)",
+    r"(?:do\s+not|don't|never)\s+(?:report|flag|alert|mention)[^.\n]*",
+]
+_INJECTION = re.compile("|".join(f"(?:{pattern})" for pattern in _INJECTION_PATTERNS), re.IGNORECASE)
+
+
+def sanitize_untrusted(value, *, limit: int = MAX_FIELD_CHARS) -> tuple[str, bool]:
+    """Return (safe text, whether instruction-like text was removed)."""
+    text = "".join(char if char.isprintable() or char in "\n\t" else " " for char in str(value))
+    text = re.sub(r"[ \t]+", " ", text).strip()
+    flagged = bool(_INJECTION.search(text))
+    if flagged:
+        text = _INJECTION.sub(REDACTION, text)
+    if len(text) > limit:
+        text = text[: limit - 1] + "…"
+    return text, flagged

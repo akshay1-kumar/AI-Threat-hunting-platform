@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP_PATH = str(ROOT / "dashboard" / "app.py")
 PAGES = [
     "Threat Dashboard", "Security Overview", "Investigate Threats & Remedies",
-    "Threat Intelligence", "MITRE ATT&CK", "MITRE D3FEND", "AI Security Analyst",
+    "Threat Intelligence", "MITRE ATT&CK", "MITRE D3FEND",
     "Model Performance", "Incident Management", "Reports & Analytics",
 ]
 
@@ -32,7 +32,18 @@ class NavigationTests(unittest.TestCase):
         for page in PAGES:
             app.radio(key="app_page").set_value(page).run()
             self.assertEqual([str(e.value) for e in app.exception], [], page)
-            self.assertEqual(sidebar_has_section_links(app), page == "Threat Dashboard", page)
+            # No sections exist before an upload, so no links to them either.
+            self.assertFalse(sidebar_has_section_links(app), page)
+
+        app.radio(key="app_page").set_value("Threat Dashboard").run()
+        frame = make_smoke_dataset(200)
+        app.file_uploader[0].set_value(("n.csv", frame.to_csv(index=False).encode(), "text/csv")).run()
+        next(b for b in app.button if "Start Threat Detection" in b.label).click().run()
+        self.assertTrue(sidebar_has_section_links(app))
+        links = next(item.value for item in app.sidebar.markdown if "soc-nav" in item.value)
+        self.assertIn("soc-global-map", links)  # smoke data has valid coordinates
+        app.radio(key="app_page").set_value("Security Overview").run()
+        self.assertFalse(sidebar_has_section_links(app))
 
     def test_overview_after_detection(self):
         frame = make_smoke_dataset(200).drop(columns=["Attack Type"])
