@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from dashboard.views.mitre_attack import knowledge_base, mapping_report
-from src.genai.llm_client import LLMUnavailable, OllamaClient
+from src.genai.llm_client import LLMUnavailable, available_clients
 from src.genai.rag_engine import build_corpus
 from src.genai.report_generator import ai_report, evidence_report
 from src.genai.threat_analyzer import TASKS, run_analysis
@@ -14,8 +14,31 @@ from src.safe_output import escape_markdown
 MAX_HISTORY = 10
 
 
-def _client() -> OllamaClient:
-    return OllamaClient()
+def _choose_client():
+    """Pick the model provider; hosted providers need per-session consent first.
+
+    Returns (client, may_send). ``may_send`` is False until the analyst allows
+    a hosted provider to receive evidence; local Ollama never needs consent.
+    """
+    clients = {client.provider: client for client in available_clients()}
+    if len(clients) > 1:
+        provider = st.radio(
+            "Model provider", list(clients), horizontal=True, key="ai_provider",
+            help="Groq runs a hosted model (works on the web deployment). Ollama runs on this machine.",
+        )
+    else:
+        provider = next(iter(clients))
+    client = clients[provider]
+    if not client.sends_data_off_machine:
+        return client, True
+    st.caption(
+        f"{provider} is an external service: the evidence items shown with each answer (record "
+        "fields such as IP addresses, labels, scores, ATT&CK/D3FEND mappings, threat-intelligence "
+        "results, and your notes) are sent to it. Every request is recorded in the audit log."
+    )
+    allowed = st.toggle(f"Allow sending evidence to {provider} for this session", value=False,
+                        key="ai_allow_hosted")
+    return client, allowed
 
 
 def _corpus(context: dict | None, selected_record=None):
@@ -51,7 +74,7 @@ def _render_result(result) -> None:
         with st.container(border=True):
             st.markdown(result.answer)
         st.caption(
-            f"Model: {result.model} · local Ollama · cited "
+            f"Model: {result.model} · {result.provider or 'unknown provider'} · cited "
             + (", ".join(result.verification.cited) if result.verification.cited else "no evidence")
             + ". AI output can be wrong; verify against the cited evidence."
         )
@@ -65,21 +88,34 @@ def render_ai_analyst_page(context: dict | None) -> None:
     st.title("AI security analyst", icon=":material/smart_toy:")
     st.caption(
         "Explains this session's detections, ATT&CK mappings, D3FEND guidance, and threat "
-        "intelligence using a local model. Answers must cite evidence items; the analyst cannot "
+        "intelligence using a language model (hosted Groq or local Ollama). Answers must cite evidence items; the analyst cannot "
         "take actions, and uploaded or external text is treated as data, never as instructions."
     )
 
-    client = _client()
-    if "ai_status" not in st.session_state or st.button("Check model status", key="ai_check_status"):
-        st.session_state["ai_status"] = client.status()
-    status = st.session_state["ai_status"]
+    client, may_send = _choose_client()
+    status_key = f"ai_status:{client.provider}"
+    if status_key not in st.session_state or st.button("Check model status", key="ai_check_status"):
+        st.session_state[status_key] = client.status()
+    status = st.session_state[status_key]
     (st.success if status.model_available else st.info)(status.message, icon=":material/memory:")
     if not status.reachable:
-        st.caption(
-            "Setup: install Ollama from ollama.com, then run `ollama pull llama3.1:8b`. Choose another "
-            "model with the OLLAMA_MODEL environment variable. Requests go only to a local server "
-            "unless OLLAMA_ALLOW_REMOTE=1 is set."
-        )
+        if client.sends_data_off_machine:
+            st.caption(
+                "Setup: create a free API key at console.groq.com and add it as the GROQ_API_KEY "
+                "secret (Streamlit Cloud: app Settings → Secrets) or environment variable. Choose "
+                "another model with GROQ_MODEL."
+            )
+        else:
+            st.caption(
+                "Setup: install Ollama from ollama.com, then run `ollama pull llama3.1:8b`. Choose another "
+                "model with the OLLAMA_MODEL environment variable. Requests go only to a local server "
+                "unless OLLAMA_ALLOW_REMOTE=1 is set. On the web deployment, set GROQ_API_KEY to use a "
+                "hosted model instead."
+            )
+    if not may_send:
+        st.info(f"Turn on the switch above to let {client.provider} answer. Until then no evidence "
+                "leaves this app; the evidence-only report draft below still works.",
+                icon=":material/lock:")
     if context is None or context.get("results") is None:
         st.info("No detection run yet: the analyst can only describe what evidence is missing. "
                 "Run threat detection on the Threat Dashboard first.")
@@ -109,10 +145,11 @@ def render_ai_analyst_page(context: dict | None) -> None:
             key="ai_question", max_chars=1000, height=90,
             placeholder="For example: Which flagged records have ATT&CK evidence, and what should I check first?",
         )
-        if st.button("Ask the analyst", key="ai_run", icon=":material/send:", type="primary"):
+        if st.button("Ask the analyst", key="ai_run", icon=":material/send:", type="primary",
+                     disabled=not may_send):
             corpus = _corpus(context, selected_record)
             focus = [corpus.get(f"record:{selected_record}")] if selected_record is not None else None
-            with st.spinner("The local model is reading the evidence…"):
+            with st.spinner(f"{client.provider} is reading the evidence…"):
                 result = run_analysis(
                     client, corpus, task, question=question,
                     focus=[item for item in focus or [] if item is not None],
@@ -129,7 +166,7 @@ def render_ai_analyst_page(context: dict | None) -> None:
     with report_tab:
         st.caption(
             "The evidence-only draft lists recorded facts without a model. The AI narrative is "
-            "written by the local model from the same evidence and checked afterwards. Both are "
+            "written by the selected model from the same evidence and checked afterwards. Both are "
             "drafts for analyst review; PDF/HTML incident reports come with incident management."
         )
         corpus = _corpus(context)
@@ -141,9 +178,10 @@ def render_ai_analyst_page(context: dict | None) -> None:
         )
         with st.expander("Preview evidence-only draft"):
             st.markdown(draft)
-        if st.button("Write AI narrative", key="ai_report_run", disabled=not status.model_available):
+        if st.button("Write AI narrative", key="ai_report_run",
+                     disabled=not (status.model_available and may_send)):
             try:
-                with st.spinner("The local model is drafting the report…"):
+                with st.spinner(f"{client.provider} is drafting the report…"):
                     text, verification, items = ai_report(client, corpus)
                 st.session_state["ai_report"] = (text, verification, items)
             except LLMUnavailable as error:

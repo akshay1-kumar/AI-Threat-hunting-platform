@@ -64,9 +64,11 @@ Then open the local URL printed by Streamlit and upload a CSV. The source and bu
 
 1. Push this repository to GitHub.
 2. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub and choose **Create app → Deploy a public app from GitHub**. Select the repository, branch `main`, and main file `dashboard/app.py`. Under **Advanced settings** choose Python **3.12**.
-3. Optional, for threat-intelligence lookups: in **Advanced settings → Secrets**, add your keys as top-level entries (Community Cloud exposes them as environment variables):
+3. In **Advanced settings → Secrets**, add keys as top-level entries (Community Cloud exposes them as environment variables). `GROQ_API_KEY` enables the AI Security Analyst on the web (free key from [console.groq.com](https://console.groq.com/keys)); the others are optional threat-intelligence keys:
 
    ```toml
+   GROQ_API_KEY = "..."
+   # GROQ_MODEL = "openai/gpt-oss-120b"   # optional; default shown
    OTX_API_KEY = "..."
    ABUSEIPDB_API_KEY = "..."
    VIRUSTOTAL_API_KEY = "..."
@@ -75,7 +77,7 @@ Then open the local URL printed by Streamlit and upload a CSV. The source and bu
 
 Limits on the hosted version:
 - Uploads are capped at 200 MB (about 1 GB of RAM). Use sampled benchmark files.
-- The **AI Security Analyst** needs a local Ollama server, so on the web it runs in evidence-only mode (no model answers).
+- The **AI Security Analyst** uses Groq on the web (Ollama cannot run there). Answers only start after you turn on **Allow sending evidence to Groq** on the page, because the evidence (IP addresses, record fields, labels, mappings, threat-intelligence results, notes) is sent to Groq. Every request is audit-logged. Without a key, the page offers the evidence-only report draft. The free tier has rate limits; if you hit one, wait a minute.
 - Incidents, the threat-intelligence cache, saved runs, and the audit log are stored on the app's disk, which is reset when the app restarts or redeploys. Export what you need.
 - Everyone you invite shares the same incidents and audit log.
 
@@ -91,9 +93,12 @@ The **Incident Management** page opens incidents from flagged records (picked re
 
 The **Reports & Analytics** page summarises incidents by severity, status, and ATT&CK technique, shows the median time to resolve, and exports the incident register as CSV or JSON.
 
-## AI security analyst (optional local model)
+## AI security analyst (local Ollama or hosted Groq)
 
-The **AI Security Analyst** page answers questions about the current detection run, ATT&CK mappings, D3FEND guidance, and threat-intelligence results using a local [Ollama](https://ollama.com) model. Install Ollama, then pull a model:
+The **AI Security Analyst** page answers questions about the current detection run, ATT&CK mappings, D3FEND guidance, and threat-intelligence results with a language model. Two providers are supported; when both are available, the page lets you choose:
+
+- **Groq (hosted)**: set `GROQ_API_KEY` (optional `GROQ_MODEL`, default `openai/gpt-oss-120b`; the page lists Groq's available models if that one is retired). This is what the web deployment uses. Evidence is sent only after you turn on the per-session consent switch.
+- **Ollama (local)**: runs on your own machine. Install [Ollama](https://ollama.com), then pull a model:
 
 ```powershell
 ollama pull llama3.1:8b

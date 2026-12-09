@@ -80,6 +80,7 @@ class AnalystResult:
     error: str | None = None
     model: str | None = None
     warnings: list[str] = field(default_factory=list)
+    provider: str = ""
 
 
 def evidence_block(items: list[EvidenceItem]) -> str:
@@ -112,7 +113,8 @@ def run_analysis(
     question, _ = sanitize_untrusted(question, limit=MAX_QUESTION_CHARS)
     query = " ".join(part for part in (TASKS[task][0], question) if part)
     items = corpus.retrieve(query, top_k=top_k, include=focus)
-    result = AnalystResult(task=task, question=question, evidence=items, model=client.model)
+    result = AnalystResult(task=task, question=question, evidence=items, model=client.model,
+                           provider=getattr(client, "provider", ""))
     if any(item.untrusted_instructions_removed for item in items):
         result.warnings.append(
             "Some evidence contained instruction-like text (possible prompt injection); it was "
@@ -128,14 +130,14 @@ def run_analysis(
     except LLMUnavailable as error:
         result.error = str(error)
         write_audit_event("genai.query", {
-            "model": client.model, "task": task, "evidence_ids": [item.id for item in items],
+            "provider": getattr(client, "provider", "unknown"), "model": client.model, "task": task, "evidence_ids": [item.id for item in items],
             "outcome": "unavailable",
         }, **audit_kwargs)
         return result
     result.answer = answer
     result.verification = verify_answer(answer, evidence_block(items), [item.id for item in items])
     write_audit_event("genai.query", {
-        "model": client.model, "task": task, "evidence_ids": [item.id for item in items],
+        "provider": getattr(client, "provider", "unknown"), "model": client.model, "task": task, "evidence_ids": [item.id for item in items],
         "outcome": "answered", "verification_warnings": len(result.verification.warnings),
     }, **audit_kwargs)
     return result

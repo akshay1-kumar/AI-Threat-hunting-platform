@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from src.audit_log import write_audit_event
 from src.genai.llm_client import LLMUnavailable, OllamaClient
 from src.genai.rag_engine import EvidenceCorpus
 from src.genai.safety import verify_answer
@@ -82,10 +83,17 @@ def ai_report(client: OllamaClient, corpus: EvidenceCorpus, *, top_k: int = 14):
         "uncertainty rather than inventing impact. In 'Recommended actions', recommend steps for "
         "a human analyst and say that containment requires analyst approval."
     )
-    text = client.chat([
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"{evidence_block(items)}\n\nTask: {instruction}"},
-    ], max_tokens=1600)
+    audit = {"provider": getattr(client, "provider", "unknown"), "model": client.model,
+             "task": "incident report draft", "evidence_ids": [item.id for item in items]}
+    try:
+        text = client.chat([
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"{evidence_block(items)}\n\nTask: {instruction}"},
+        ], max_tokens=1600)
+    except LLMUnavailable:
+        write_audit_event("genai.report", {**audit, "outcome": "unavailable"})
+        raise
+    write_audit_event("genai.report", {**audit, "outcome": "answered"})
     return text, verify_answer(text, evidence_block(items), [item.id for item in items]), items
 
 

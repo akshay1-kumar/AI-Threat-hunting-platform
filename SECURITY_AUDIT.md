@@ -13,6 +13,7 @@ Scope: the Streamlit application (`dashboard/`), library code (`src/`), scripts,
 | S5 | Resource exhaustion | 1,024 MB uploads plus a full in-memory copy for hashing | Low | **Fixed**: 500 MB cap; hashing without copying |
 | S6 | Dependencies | `pip-audit`: no known vulnerabilities in the pinned requirements. The venv's `setuptools 81.0.0` has `PYSEC-2026-3447` and `GHSA-xmj3-9gf7-h52w` (fixed in 84.1.0); it is a packaging tool, not imported by the app. `torch 2.11.0+cpu` cannot be audited (not on PyPI) | Low | **Open, your action**: `python -m pip install --upgrade "setuptools>=84.1.0"` in the venv. Not done automatically because it changes your environment |
 | S8 | Data integrity | Incident ID allocation raced with `INSERT OR REPLACE`, so a new incident could overwrite an existing one (BUG_FIX_REPORT M6) | Medium | **Fixed**: atomic allocation with plain `INSERT` and retry; regression test fails on the original code |
+| S9 | Hosted AI provider (added for the web deployment) | Groq receives the retrieved evidence items when the analyst asks a question | Info | **Controlled**: off until the per-session consent switch is on; the key comes only from `GROQ_API_KEY`, never appears in messages, `repr`, or the audit log; HTTPS only; every request audit-logged with the provider; the existing prompt-injection sanitiser and answer verifier apply unchanged |
 | S7 | Authentication / authorisation | None implemented; the actor is the OS user (`getpass`) in the audit log and incidents | Info | **Documented**: local single-user tool. Do not host it for several users without adding authentication in front of it |
 
 ## Checked and found sound (no change needed)
@@ -24,7 +25,7 @@ Scope: the Streamlit application (`dashboard/`), library code (`src/`), scripts,
 | Command injection | No `subprocess`, `os.system`, `eval`, or `exec` in `src/`, `dashboard/`, or `scripts/` |
 | Path traversal | Run IDs validated with `^[0-9]{8}T[0-9]{6}Z-[a-z0-9-]{1,40}$` before any filesystem access. Uploads are parsed in memory and never written to a user-chosen path |
 | Raw HTML | Every `unsafe_allow_html` block is a static string, or interpolates escaped (`html.escape`) or fixed-vocabulary values (severity class names). The React component does not use `dangerouslySetInnerHTML` |
-| SSRF / data exfiltration | Ollama is limited to loopback unless `OLLAMA_ALLOW_REMOTE=1`. Threat-intel lookups are off until enabled on the page. Private, reserved and internal indicators are never sent. Requests have timeouts and bounded retries |
+| SSRF / data exfiltration | Ollama is limited to loopback unless `OLLAMA_ALLOW_REMOTE=1`; the hosted Groq provider needs explicit per-session consent (S9). Threat-intel lookups are off until enabled on the page. Private, reserved and internal indicators are never sent. Requests have timeouts and bounded retries |
 | Prompt injection (AI analyst) | Untrusted text sanitised (`src/genai/safety.py`). Answers verified for unknown citations, invented IPs/IDs, and action claims. The model has no tools |
 | Sensitive data in logs | The audit log records indicator values and metadata, not API keys or model prompts. New dashboard logging records exception tracebacks only |
 | Debug exposure | No debug flags; default Streamlit error handling |

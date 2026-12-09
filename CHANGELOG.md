@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-09 · Web AI analyst
+
+### Added
+- `src/genai/llm_client.py`: `GroqClient` (hosted, OpenAI-compatible; `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_BASE_URL`) and `available_clients()`. Both clients expose `provider` and `sends_data_off_machine`.
+- AI Security Analyst page: provider choice (Groq or Ollama). For Groq, a per-session **Allow sending evidence** switch; the ask and report buttons stay disabled until it is on.
+- `tests/test_genai_hosted.py`: 7 tests (request format, error messages, key never leaked, HTTPS only, consent gate, audit provider).
+
+### Changed
+- AI audit entries (`genai.query`, new `genai.report`) record the provider. Answers show which provider wrote them.
+- `.streamlit/config.toml` no longer pins server settings, so it is safe on Streamlit Community Cloud. Localhost binding and the 500 MB upload limit moved to the per-user `~/.streamlit/config.toml`.
+- README: Streamlit Cloud deployment, Groq setup, hosted limits.
+
 ## 2026-12-09 · Stabilization
 
 Baseline checkpoint: `65dbb5d`. No feature removed, no model file changed, no dataset modified. Details: `BUG_FIX_REPORT.md`, `SECURITY_AUDIT.md`, `REMOVED_FEATURES.md`.
