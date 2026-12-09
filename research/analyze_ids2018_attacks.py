@@ -10,7 +10,6 @@ from sklearn.metrics import (
     recall_score,
     f1_score,
     confusion_matrix,
-    classification_report,
     precision_recall_curve,
 )
 from sklearn.model_selection import train_test_split

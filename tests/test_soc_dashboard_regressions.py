@@ -4,7 +4,6 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from tests.test_soc_dashboard_app import make_smoke_dataset

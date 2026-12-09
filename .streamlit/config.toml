@@ -1,4 +1,8 @@
 [server]
+# The app has no login. Listen on this machine only so uploaded traffic data
+# and incidents are not reachable from the local network. To expose it on a
+# trusted network, override explicitly: --server.address 0.0.0.0
+address = "localhost"
 # MB. Parsing plus feature selection needs several times the file size in RAM;
 # 500 MB fits every documented benchmark day file (largest about 385 MB).
 maxUploadSize = 500

@@ -44,6 +44,14 @@ python -m streamlit run dashboard\app.py
 
 Then open the local URL printed by Streamlit and upload a CSV. The source and built assets for the React component are both included; rebuilding requires the Node dependencies above.
 
+### Runtime limits and security defaults
+
+- **Local only.** The app has no login, so `.streamlit/config.toml` binds the server to `localhost`. Uploaded traffic, incidents, and the audit log are not reachable from the network. Only expose it on a trusted network, and only deliberately: `python -m streamlit run dashboard\app.py --server.address 0.0.0.0`.
+- **Uploads** are limited to 500 MB (`maxUploadSize`). Parsing and feature selection need several times the file size in RAM; every documented benchmark day file fits (the 4 GB CIC-IDS2018 Tuesday file does not).
+- **Held-out metrics** are reported only when the validation and test partitions each hold at least 5 normal and 5 attack records. The test-set class counts are shown next to the metrics, with a caution when accuracy is 99.5% or higher (for example, CIC-IDS2018 brute-force flows are separable by a single feature such as `Fwd Seg Size Min`).
+- **Untrusted values:** dataset text is escaped before it is shown, and every CSV export neutralises spreadsheet formulas (cells starting with `=`, `+`, `-`, `@`).
+- **Errors** are shown briefly in the page; full tracebacks go to the terminal running Streamlit (logger `ai_threat_hunting.dashboard`).
+
 ## Incident management and reports
 
 The **Incident Management** page opens incidents from flagged records (picked records, a severity tier, or all records mapped to an ATT&CK technique; investigations also offer "Open an incident for this record"). Each incident collects the record evidence, associated IOCs (with threat-intelligence verdicts where already checked, otherwise "not checked"), evidence-backed ATT&CK techniques, and D3FEND countermeasures, which become proposed actions.
@@ -121,14 +129,18 @@ Dataset use and redistribution terms are separate from the project source. Follo
 
 ## Development checks
 
-Run the unit tests that do not require downloading external benchmark CSVs:
+Run every unit test (no external benchmark CSVs needed) and the React component tests:
 
 ```powershell
-python -m unittest tests.test_label_normalization tests.test_soc_visualizations tests.test_bugfix_regressions tests.test_soc_dashboard_app tests.test_soc_dashboard_regressions tests.test_torch_autoencoder tests.test_torch_evaluator tests.test_anomaly_detector_batching tests.test_threat_intelligence tests.test_threat_intelligence_page tests.test_mitre tests.test_model_performance tests.test_genai tests.test_dashboard_upgrade tests.test_incidents
+python -m unittest discover -s tests -t .
 node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 
-The full CIC-IDS2018 and UNSW-NB15 evaluator commands require their documented local files. For CIC-IDS2018, download the representative flow CSV and generate the evaluator's 100k sample with `python -m research.create_ids2018_sample` first:
+Test runs write run configurations, caches, incidents, and audit entries to a temporary folder (see `tests/__init__.py`), never to `models/` or `results/`. `tests/` also holds script-style checks that print results instead of using `unittest`; discovery imports them without running them. Run one with `python -m tests.test_model_pipeline` (several need the local benchmark CSVs).
+
+`research/` holds the CIC-IDS2018 investigation scripts behind the design decisions (port-zero traffic, feature and port/protocol ablations, threshold tuning). They are not tests and the app does not use them. They also use `src/preprocessor.py`, a one-hot-encoding pipeline kept for those experiments; the dashboard uses `src/feature_selector.py`.
+
+The full CIC-IDS2018 and UNSW-NB15 evaluator commands require their documented local files. For CIC-IDS2018, download the representative flow CSV and generate the evaluator's 100k sample with `python -m research.create_ids2018_sample` first (it refuses to overwrite an existing sample unless you add `--force`):
 
 ```powershell
 python -u -m tests.test_evaluator

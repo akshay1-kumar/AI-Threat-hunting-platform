@@ -1,6 +1,5 @@
 """Phase 8 tests: navigation, Security Overview, colours, timestamps, CTI statistics."""
 
-import re
 import unittest
 from pathlib import Path
 

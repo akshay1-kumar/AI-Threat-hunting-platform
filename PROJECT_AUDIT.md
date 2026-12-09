@@ -58,6 +58,7 @@ This is a known artifact of the CIC-IDS2018 brute-force captures, not a code lea
 | M3 | **Markdown injection from CSV values.** Raw dataset values are interpolated into `st.markdown`/`st.caption` | `app.py` lines 407–408 (source/destination IP), 897 (event type), 907, 909, 1591; `views/ai_analyst.py:34` | A crafted CSV value such as `![x](https://host/beacon.png)` renders an external image (beacons the analyst's IP) or fakes formatted text in alerts |
 | M4 | **CSV formula injection in exports.** Detection report, held-out reports and the incident register are written with `to_csv` without neutralising cells that start with `=`, `+`, `-`, `@` | `app.py` 450, 2219, 2424, 3791; `views/reports.py:98` | Opening an export in Excel can execute a formula from an attacker-controlled field |
 | M5 | **Exceptions are shown but never logged.** The 8 broad `except Exception` handlers in `app.py` display `str(error)` and discard the traceback; no module uses `logging` | grep: zero `import logging` in `src/` or `dashboard/` | Failures are hard to diagnose; raw exception text (which can include local paths) is shown in the UI |
+| M6 | *(Found after the audit, during security verification.)* Incident IDs were allocated as "count + 1" and saved with `INSERT OR REPLACE` outside any lock, so a clash silently overwrote an existing incident | Read `src/incident/incident_manager.py`; reproduced with a test against the original code | Loss of an incident record |
 
 ### 3.3 Minor bugs
 
@@ -92,7 +93,7 @@ See `SECURITY_AUDIT.md` (written after fixes) for status. Summary of what was ch
 | CSV/formula injection | **Weakness M4** |
 | SSRF / data exfiltration | Ollama limited to loopback unless `OLLAMA_ALLOW_REMOTE=1`; threat-intel lookups off by default; private IPs never sent |
 | Prompt injection | Sanitiser plus answer verifier in `src/genai/safety.py` |
-| Authentication | Not implemented. The app is a local single-user tool. **Do not expose it on a network**; this must be documented |
+| Authentication | Not implemented. The app is a local single-user tool. **Do not expose it on a network**; this must be documented. *(During final verification the server turned out to listen on all interfaces; see SECURITY_AUDIT S1.)* |
 | Debug exposure | No debug flags; Streamlit `showErrorDetails` is default. Raw exception strings are shown to the user (M5) |
 | Dependencies | `setuptools 81.0.0` in the venv (2 advisories, fixed in 84.1.0); not a runtime dependency of the app |
 

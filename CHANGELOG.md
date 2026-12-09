@@ -1,0 +1,37 @@
+# Changelog
+
+## 2026-12-09 · Stabilization
+
+Baseline checkpoint: `65dbb5d`. No feature removed, no model file changed, no dataset modified. Details: `BUG_FIX_REPORT.md`, `SECURITY_AUDIT.md`, `REMOVED_FEATURES.md`.
+
+### Added
+- `src/safe_output.py`: `escape_markdown()` for showing untrusted values in Streamlit Markdown; `csv_export_bytes()` / `neutralize_formula()` for formula-safe CSV exports.
+- `src/evaluator.py`: `MIN_HELDOUT_RECORDS_PER_CLASS = 5` and `heldout_size_problem()`, used by both held-out evaluations.
+- `dashboard/app.py`: `render_heldout_sample_note()`, which shows the test-set class counts and a caution at ≥ 99.5% accuracy. Adds the `ai_threat_hunting.dashboard` logger.
+- `tests/test_stabilization_regressions.py`: 12 regression tests (held-out guard, Markdown escaping, CSV formulas, dashboard behaviour, incident ID allocation).
+- `research/__init__.py`, plus the reports `PROJECT_AUDIT.md`, `BUG_FIX_REPORT.md`, `REMOVED_FEATURES.md`, `TEST_REPORT.md`, `SECURITY_AUDIT.md`, `FINAL_STATUS.md`, and this file.
+
+### Changed
+- `dashboard/app.py`:
+  - escapes dataset values in the investigation record, alert cards, and ATT&CK evidence
+  - all four CSV downloads are formula-safe
+  - 8 exception handlers log tracebacks
+  - upload hashing no longer copies the file
+  - alert summary grammar fixed
+- `dashboard/views/ai_analyst.py`, `incident_management.py`, `threat_intelligence.py`: escape untrusted titles, action text, and indicator values. `reports.py`: formula-safe incident register.
+- `src/incident/incident_manager.py`: new incidents get their ID inside the insert. A plain `INSERT` with retry replaces the count-then-`INSERT OR REPLACE` sequence, which could overwrite another session's incident. The "created" audit entry is written after the insert, so it carries the final ID.
+- `.streamlit/config.toml`: `server.address = "localhost"` (was all interfaces); `maxUploadSize` 1024 → 500.
+- `src/data_loader.py`, `src/threat_intelligence/ioc_matcher.py`: exception chaining (`raise … from`).
+- `tests/test_evaluator.py`, `tests/test_unsw_evaluator.py`: wrapped in `main()` with a `__main__` guard (command line unchanged).
+- `research/create_ids2018_sample.py`: refuses to overwrite an existing sample without `--force`.
+- `README.md`, `dataset/README.md`:
+  - runtime limits and security defaults
+  - single `unittest discover` test command
+  - `research/` folder
+  - `python -m research.create_ids2018_sample`
+
+### Moved
+- 30 research scripts: `tests/` → `research/` (with `git mv`).
+
+### Removed
+- Dead code only: an unused `numpy` import (`src/mitre/attack_mapper.py`), an unused variable (`src/soc_visualizations.py`), an unused exception binding (`src/threat_intelligence/base.py`), and 6 unused imports in test and research files.

@@ -3,7 +3,6 @@ from pathlib import Path
 import sys
 
 import numpy as np
-import pandas as pd
 from scipy import sparse
 from sklearn.model_selection import train_test_split
 

@@ -121,13 +121,30 @@ class IncidentStore:
             rows = self._db.execute("SELECT body FROM incidents ORDER BY created_at DESC, id DESC").fetchall()
         return [Incident.from_json(row[0]) for row in rows]
 
-    def _next_id(self) -> str:
+    def _insert_new(self, incident: Incident) -> None:
+        """Give a new incident the next free ID for today and insert it.
+
+        A plain INSERT (not INSERT OR REPLACE) means two sessions creating an
+        incident at the same moment can never overwrite each other: a clash
+        raises IntegrityError and the next number is tried.
+        """
         prefix = f"INC-{datetime.now(timezone.utc).strftime('%Y%m%d')}-"
-        with self._lock:
-            count = self._db.execute(
+        incident.updated_at = _now()
+        with self._lock, self._db:
+            number = self._db.execute(
                 "SELECT COUNT(*) FROM incidents WHERE id LIKE ?", (prefix + "%",)
-            ).fetchone()[0]
-        return f"{prefix}{count + 1:04d}"
+            ).fetchone()[0] + 1
+            for _attempt in range(1_000):
+                incident.id = f"{prefix}{number:04d}"
+                try:
+                    self._db.execute(
+                        "INSERT INTO incidents VALUES (?, ?, ?)",
+                        (incident.id, incident.created_at, incident.to_json()),
+                    )
+                    return
+                except sqlite3.IntegrityError:
+                    number += 1
+        raise RuntimeError("Could not allocate a unique incident ID.")
 
     def _event(self, incident: Incident, kind: str, description: str, actor: str | None = None) -> None:
         actor = actor or _actor()
@@ -145,7 +162,7 @@ class IncidentStore:
             raise ValueError("Select at least one flagged record as evidence.")
         now = _now()
         incident = Incident(
-            id=self._next_id(), title=title, severity=severity, status="Open",
+            id="", title=title, severity=severity, status="Open",
             created_at=now, updated_at=now, created_by=_actor(), dataset=dataset,
             record_ids=list(collected["record_ids"]), evidence=collected.get("evidence", []),
             iocs=collected.get("iocs", []), techniques=collected.get("techniques", []),
@@ -153,7 +170,8 @@ class IncidentStore:
         )
         for item in collected.get("timeline", []):
             incident.timeline.append(item)
-        self._event(incident, "created", f"Incident created with {len(incident.record_ids)} record(s); severity {severity}.")
+        created = f"Incident created with {len(incident.record_ids)} record(s); severity {severity}."
+        incident.timeline.append({"time": now, "actor": incident.created_by, "type": "created", "description": created})
         for position, defense in enumerate(incident.defenses, start=1):
             incident.actions.append({
                 "id": f"A{position}",
@@ -162,7 +180,9 @@ class IncidentStore:
                 "source": "D3FEND recommendation", "state": "Proposed",
                 "decided_by": None, "decided_at": None, "note": "",
             })
-        self._save(incident)
+        self._insert_new(incident)
+        # Audit after the insert so the entry carries the final incident ID.
+        write_audit_event("incident.created", {"incident": incident.id, "description": created}, **self._audit)
         return incident
 
     def set_status(self, incident_id: str, status: str, *, note: str = "") -> Incident:
