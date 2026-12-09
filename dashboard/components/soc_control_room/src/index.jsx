@@ -70,13 +70,13 @@ function ScoreTrace({ values }) {
       <svg className="scr-trace" viewBox="0 0 680 104" role="img" aria-label="Anomaly scores for the highest-ranked flagged records, ordered by rank">
         <defs>
           <linearGradient id="scr-trace-line" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0%" stopColor="#22D3EE" />
-            <stop offset="62%" stopColor="#4C6FD6" />
-            <stop offset="100%" stopColor="#8B7CF6" />
+            <stop offset="0%" stopColor="#00D9FF" />
+            <stop offset="62%" stopColor="#397BFF" />
+            <stop offset="100%" stopColor="#9B6DFF" />
           </linearGradient>
           <linearGradient id="scr-trace-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#22D3EE" stopOpacity=".19" />
-            <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
+            <stop offset="0%" stopColor="#00D9FF" stopOpacity=".19" />
+            <stop offset="100%" stopColor="#00D9FF" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[24, 52, 80].map((y) => <line key={y} x1="0" x2="680" y1={y} y2={y} className="scr-trace-grid" />)}
@@ -125,7 +125,7 @@ function ScatterPlot({ data, onSelect, selectedId }) {
   const xPosition = (value) => left + ((xBounds.transform(Number(value)) - xBounds.minimum) / (xBounds.maximum - xBounds.minimum)) * plotWidth;
   const yPosition = (value) => top + plotHeight - ((yBounds.transform(Number(value)) - yBounds.minimum) / (yBounds.maximum - yBounds.minimum)) * plotHeight;
   const ticks = [0, 0.5, 1];
-  const colors = { Critical: "#EF4D5A", High: "#F08A3E", Medium: "#E8B33E", Low: "#3BB58A" };
+  const colors = { Critical: "#FF405B", High: "#FF9F43", Medium: "#FACC15", Low: "#22D3A6" };
 
   return (
     <div className="scr-scatter-wrap">
@@ -173,31 +173,6 @@ function ScatterPlot({ data, onSelect, selectedId }) {
   );
 }
 
-function PriorityAlert({ event, onAcknowledge, onInvestigate }) {
-  if (!event) return null;
-  const critical = event.severity === "Critical";
-  return (
-    <div className="scr-alert-overlay">
-      <div className={`scr-alert-card${critical ? " is-critical" : " is-high"}`} role="alertdialog" aria-modal="true" aria-labelledby="scr-alert-title" aria-describedby="scr-alert-description">
-        <div className="scr-alert-kicker"><span className="scr-alert-pulse" /><span>PRIORITY THREAT REVIEW</span><SeverityBadge severity={event.severity} /></div>
-        <div className="scr-alert-icon"><Icon name="alert" size={25} /></div>
-        <h3 id="scr-alert-title">{critical ? "Critical threat signal" : "High-priority threat signal"}</h3>
-        <p id="scr-alert-description">The uploaded dataset contains a {event.severity.toLowerCase()}-severity model finding. Review the record and surrounding telemetry before taking action.</p>
-        <div className="scr-alert-event">
-          <strong>{event.eventType || "Unclassified anomaly"}</strong>
-          <span>{event.sourceIp || "Source unavailable"}<span aria-hidden="true"> → </span>{event.destinationIp || "Destination unavailable"}</span>
-          <small>{event.timestamp || "Dataset timestamp unavailable"} · score {Number(event.score).toFixed(4)}</small>
-        </div>
-        <div className="scr-alert-actions">
-          <button type="button" className="scr-alert-ack" onClick={onAcknowledge}>Acknowledge</button>
-          <button type="button" className="scr-alert-investigate" onClick={() => onInvestigate(event)}>Investigate <Icon name="arrow" size={15} /></button>
-        </div>
-        <div className="scr-alert-footnote">Dataset analysis · not a live alert · severity is a relative model ranking</div>
-      </div>
-    </div>
-  );
-}
-
 function Metric({ label, value, tone, detail }) {
   return (
     <div className={`scr-metric scr-metric-${tone}`}>
@@ -233,23 +208,10 @@ function DetailField({ label, value }) {
 
 function ThreatConsole({ data, onInvestigate }) {
   const events = Array.isArray(data.events) ? data.events : [];
-  const priorityAlert = events.find((event) => event.severity === "Critical" || event.severity === "High") || null;
-  const alertKey = priorityAlert ? `${data.snapshotId || "dataset"}:${priorityAlert.id}:${priorityAlert.score}` : "";
   const [severity, setSeverity] = useState("All");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? null);
   const [sortBy, setSortBy] = useState("score");
-  const [alertOpen, setAlertOpen] = useState(false);
-
-  useEffect(() => {
-    if (!alertKey) {
-      setAlertOpen(false);
-      return;
-    }
-    let wasAcknowledged = false;
-    try { wasAcknowledged = window.sessionStorage.getItem(`soc-alert:${alertKey}`) === "acknowledged"; } catch (_) { /* Storage may be unavailable in a restricted browser. */ }
-    setAlertOpen(!wasAcknowledged);
-  }, [alertKey]);
 
   const filtered = useMemo(() => {
     const matchingEvents = filterThreatEvents(events, severity, query);
@@ -266,15 +228,6 @@ function ThreatConsole({ data, onInvestigate }) {
   const scopedCount = severity === "All" ? Number(data.suspiciousCount || 0) : Number(counts[severity] || 0);
   const selectedScore = selected ? Number(selected.score) : null;
   const selectedPercentile = selected ? Number(selected.percentile) : null;
-  const acknowledgeAlert = () => {
-    try { window.sessionStorage.setItem(`soc-alert:${alertKey}`, "acknowledged"); } catch (_) { /* Keep the current acknowledgement for this render. */ }
-    setAlertOpen(false);
-  };
-  const investigateEvent = (event) => {
-    setAlertOpen(false);
-    onInvestigate(event);
-  };
-
   return (
     <section className="scr-console" aria-label="Interactive threat operations board">
       <header className="scr-console-header">
@@ -346,14 +299,13 @@ function ThreatConsole({ data, onInvestigate }) {
               <DetailField label="Event label" value={selected.eventType} />
             </div>
             <div className="scr-analyst-note"><span className="scr-note-mark">i</span><span>The model marked this record as unusual. Review the source event and surrounding telemetry before drawing conclusions.</span></div>
-            <button type="button" className="scr-investigate-button" onClick={() => investigateEvent(selected)}>
+            <button type="button" className="scr-investigate-button" onClick={() => onInvestigate(selected)}>
               Open investigation <Icon name="arrow" size={16} />
             </button>
           </> : <div className="scr-empty scr-detail-empty"><Icon name="pulse" size={22} /><strong>Queue is clear</strong><span>No flagged records match the current filters.</span></div>}
         </aside>
       </div>
       <footer className="scr-console-footer"><span>MODEL OUTPUT · ANALYST REVIEW REQUIRED</span><span>Severity is relative to this dataset and does not confirm attack impact.</span></footer>
-      {alertOpen && <PriorityAlert event={priorityAlert} onAcknowledge={acknowledgeAlert} onInvestigate={investigateEvent} />}
     </section>
   );
 }

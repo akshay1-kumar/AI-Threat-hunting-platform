@@ -16,8 +16,9 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from dashboard.alerts import notification_item_html, notification_list_html
 from dashboard.ui import (
-    chart_view, empty_state, finding_rows_html, kv, page_header, section, severity_strip, situation,
+    chart_view, empty_state, kv, page_header, section, severity_strip, situation,
 )
 from dashboard.views.incident_management import incident_store
 from dashboard.views.mitre_attack import mapping_report
@@ -99,6 +100,26 @@ def _trend(dataset, flagged, timestamp_column) -> None:
     chart_view(figure, width="stretch", key="overview_trend")
 
 
+def _distribution(results) -> None:
+    st.markdown("#### Anomaly distribution")
+    scores = pd.to_numeric(results["anomaly_score"], errors="coerce")
+    frame = pd.DataFrame({
+        "score": scores, "Class": ["Suspicious" if value == -1 else "Normal" for value in results["prediction"]],
+    }).dropna()
+    if frame.empty:
+        st.caption("No finite anomaly scores to plot.")
+        return
+    figure = px.histogram(
+        frame, x="score", color="Class", nbins=60, barmode="overlay", opacity=.85,
+        color_discrete_map={"Suspicious": "#00D9FF", "Normal": "#2E4763"},
+        category_orders={"Class": ["Normal", "Suspicious"]},
+        labels={"score": "Anomaly score", "count": "Records"},
+    )
+    figure.update_yaxes(title="Records")
+    figure.update_layout(height=220)
+    chart_view(figure, width="stretch", key="overview_distribution")
+
+
 def _confidence(flagged) -> None:
     st.markdown("#### Detection confidence")
     if "signal_strength" not in flagged or flagged.empty:
@@ -106,7 +127,7 @@ def _confidence(flagged) -> None:
         return
     signal = flagged["signal_strength"].value_counts().reindex(SIGNAL_ORDER, fill_value=0)
     figure = go.Figure(go.Bar(
-        x=signal.values, y=signal.index, orientation="h", marker={"color": "#8B7CF6"},
+        x=signal.values, y=signal.index, orientation="h", marker={"color": "#9B6DFF"},
         text=[f"{value:,}" for value in signal.values], textposition="outside", cliponaxis=False,
         hovertemplate="%{y}: %{x:,} flagged records<extra></extra>",
     ))
@@ -127,7 +148,7 @@ def _techniques(report) -> None:
     figure = px.bar(
         top, x="records", y="technique_id", orientation="h", hover_data={"technique": True},
         labels={"records": "Mapped flagged records", "technique_id": "Technique"},
-        color_discrete_sequence=["#4C6FD6"],
+        color_discrete_sequence=["#397BFF"],
     )
     figure.update_layout(height=220)
     chart_view(figure, width="stretch", key="overview_techniques")
@@ -142,7 +163,7 @@ def _critical_findings(dataset, flagged, columns) -> None:
         empty_state("None", "No Critical or High records in this run.")
         return
     attack, source, destination = columns.get("attack_type"), columns.get("source_ip"), columns.get("destination_ip")
-    rows = []
+    items = []
     for index, row in priority.iterrows():
         label = dataset.loc[index, attack] if attack else None
         meta = [("#", index)]
@@ -150,14 +171,12 @@ def _critical_findings(dataset, flagged, columns) -> None:
             meta.append(("src", dataset.loc[index, source]))
         if destination:
             meta.append(("dst", dataset.loc[index, destination]))
-        rows.append({
-            "severity": row["severity"],
-            "title": str(label) if attack and pd.notna(label) else f"Record #{index}",
-            "meta": meta,
-            "score": f"{float(row['anomaly_score']):.4f}",
-        })
-    st.html(finding_rows_html(rows))
-    _goto("Threat Dashboard", "Triage in Threat Hunting", "overview_goto_triage", type="tertiary")
+        items.append(notification_item_html(
+            row["severity"], str(label) if attack and pd.notna(label) else f"Record #{index}",
+            meta=meta, score=f"{float(row['anomaly_score']):.4f}",
+        ))
+    st.html(notification_list_html(items))
+    _goto("Security Events", "Triage in Security Events", "overview_goto_triage")
 
 
 def _recent_investigations() -> None:
@@ -169,14 +188,13 @@ def _recent_investigations() -> None:
     if not incidents:
         empty_state("No incidents yet", "Open an incident from flagged records on the Incidents page.")
         return
-    st.html(finding_rows_html([
-        {
-            "severity": incident.severity,
-            "title": incident.title,
-            "meta": [("id", incident.id), ("status", incident.status), ("records", f"{len(incident.record_ids):,}"),
-                     ("updated", str(incident.updated_at)[:16].replace("T", " "))],
-            "score": None,
-        }
+    st.html(notification_list_html([
+        notification_item_html(
+            incident.severity, incident.title,
+            meta=[("id", incident.id), ("records", f"{len(incident.record_ids):,}"),
+                  ("updated", str(incident.updated_at)[:16].replace("T", " "))],
+            status=incident.status,
+        )
         for incident in incidents
     ]))
 
@@ -250,6 +268,7 @@ def render_security_overview_page(dataset, context: dict | None, coverage: dict 
             _goto("Threat Dashboard", "Go to Threat Hunting", "overview_goto_detection")
         else:
             _trend(dataset, flagged, (coverage or {}).get("timestamp_column"))
+            _distribution(results)
             left, right = st.columns(2, gap="medium")
             with left:
                 _confidence(flagged)
@@ -264,9 +283,10 @@ def render_security_overview_page(dataset, context: dict | None, coverage: dict 
                 {**flagged["severity"].value_counts().to_dict(), "Normal": len(results) - len(flagged)},
                 len(results),
             )
-        section("Dataset health")
+        section("Ingestion")
         profile = st.session_state.get("dataset_profile")
-        health = [("File", dataset_name, "mono"), ("Records", f"{len(dataset):,}", "mono"),
+        health = [("Status", "Scored by model" if flagged is not None else "Profiled · awaiting detection"),
+                  ("File", dataset_name, "mono"), ("Records", f"{len(dataset):,}", "mono"),
                   ("Columns", f"{dataset.shape[1]:,}", "mono")]
         if profile is not None:
             health += [("Missing cells", f"{profile.missing_cells:,}", "mono"),
@@ -294,12 +314,13 @@ def render_security_overview_page(dataset, context: dict | None, coverage: dict 
     with coverage_col:
         _coverage(coverage or {})
 
-    st.markdown("#### Go to")
-    links = st.columns(4)
+    st.markdown("#### Investigation shortcuts")
+    links = st.columns(5)
     for column, (page, label) in zip(links, (
-        ("Threat Dashboard", "Detection & alerts"),
+        ("Security Events", "Triage alerts"),
+        ("Network Analysis", "Network analysis"),
+        ("Anomaly Detection", "Model analysis"),
         ("MITRE ATT&CK", "ATT&CK matrix"),
-        ("Threat Intelligence", "Threat intelligence"),
         ("Incident Management", "Incidents"),
     )):
         _goto(page, label, f"overview_link_{page}", column, width="stretch")

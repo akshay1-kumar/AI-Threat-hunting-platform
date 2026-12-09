@@ -14,12 +14,12 @@ import plotly.io as pio
 
 FONT = "Inter, ui-sans-serif, system-ui, sans-serif"
 MONO = "JetBrains Mono, ui-monospace, Consolas, monospace"
-TEXT = "#A0A6B1"
-TEXT_MUTED = "#6E7582"
-GRID = "#15181E"
-AXIS = "#262B34"
-PANEL = "#14171D"
-CATEGORICAL = ["#22D3EE", "#4C6FD6", "#8B7CF6", "#3BB58A", "#E8B33E", "#F08A3E", "#EF4D5A", "#6B8FD8"]
+TEXT = "#A7B3C6"
+TEXT_MUTED = "#74839A"
+GRID = "#14213A"
+AXIS = "#263B54"
+PANEL = "#132136"
+CATEGORICAL = ["#00D9FF", "#397BFF", "#9B6DFF", "#22D3A6", "#FACC15", "#FF9F43", "#FF405B", "#60A5FA"]
 
 _axis = {
     "gridcolor": GRID,
@@ -46,8 +46,8 @@ TEMPLATE = go.layout.Template(
             "font": {"family": MONO, "size": 10.5, "color": TEXT}, "bgcolor": "rgba(0,0,0,0)", "title": {"text": ""},
         },
         "hoverlabel": {
-            "bgcolor": PANEL, "bordercolor": "#343A45",
-            "font": {"family": MONO, "size": 11, "color": "#E7E9EE"},
+            "bgcolor": PANEL, "bordercolor": "#2E4763",
+            "font": {"family": MONO, "size": 11, "color": "#E6EDF7"},
         },
         "hovermode": "closest",
         "bargap": 0.32,
@@ -57,7 +57,7 @@ TEMPLATE = go.layout.Template(
     data={
         "bar": [go.Bar(marker={"line": {"width": 0}})],
         "histogram": [go.Histogram(marker={"line": {"width": 0}})],
-        "pie": [go.Pie(marker={"line": {"color": "#08090C", "width": 2}}, textfont={"color": "#E7E9EE"})],
+        "pie": [go.Pie(marker={"line": {"color": "#070B13", "width": 2}}, textfont={"color": "#E6EDF7"})],
         "scatter": [go.Scatter(marker={"line": {"width": 0}})],
     },
 )

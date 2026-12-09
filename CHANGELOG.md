@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-10 · Design system v3 ("Command Center")
+
+### Added
+- One shared alert system, `dashboard/alerts.py`, used by every alert surface:
+  - `alert_modal`: one width, 640 px, or the viewport minus 32 px on mobile; it scrolls internally
+  - `alert_header_html`: icon, kicker, title and right-aligned badge
+  - `metadata_grid_html`: an equal-cell 2-column grid that collapses to one column under 640 px; missing values show as "Not provided"
+  - `alert_footer`: right-aligned buttons of equal height that fill the width on mobile
+  - `severity_badge`
+  - `notification_item_html` / `notification_list_html`
+
+  It is used by the priority pop-up, the Security Events queue rows and inspector, the Overview findings and recent investigations, and the incident header. Long titles, IPv6 addresses and hashes wrap inside their cell, and no grid or flex child can widen its box.
+- Routes for **Security Events**, **Network Analysis** and **Anomaly Detection**. These are the former Threat Hunting result tabs, now their own sidebar entries, so there are 12 routes in Monitor / Hunt / Respond / Intelligence / Analyse groups. Before detection runs, each one shows an empty state with a link to Threat Hunting.
+- Threat Hunting keeps the upload, the run configuration, the results summary, shortcuts to the result routes and the Overview / Data & export tabs.
+- Top bar: an **Alerts** segment with the number of Critical and High alerts not yet acknowledged in this session.
+- Overview: an anomaly-score distribution (normal vs suspicious), the ingestion status, and shortcuts to the result routes.
+- `tests/test_alerts.py`: alert markup (equal-cell rows, missing values, escaping, tones) and stylesheet contract (wrapping, the one-column collapse, dialog width and scroll, and no markup in CSS comments, because `st.html` parses it and drops the rest of the stylesheet).
+
+### Changed
+- Palette: canvas #070B13 / #0C1422; surfaces #111B2A / #132136 / #18283C; borders #20334B / #263B54; accents cyan #00D9FF, blue #397BFF, violet #9B6DFF. Severity colours: Critical #FF405B, High #FF9F43, Medium #FACC15, Low #22D3A6. There is no glow. Corners are 6 px.
+- Type: headings in Space Grotesk, UI in Inter, technical values in JetBrains Mono.
+- Metric values scale with the viewport. On phones, metric bands show two per row.
+
+### Removed
+- The React event board's own priority alert overlay, with its state and CSS. It duplicated the Streamlit pop-up; the event board's Investigate button still opens the investigation.
+- `finding_rows_html`, `.ath-badge`, `.ath-row`, `.ath-list`, `.soc-alert-*` and the IBM Plex Sans font files.
+
 ## 2026-12-09 · Design overhaul v2 ("Graphite" analyst workstation)
 
 ### Added

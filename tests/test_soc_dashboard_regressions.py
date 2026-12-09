@@ -1,5 +1,7 @@
 """Streamlit AppTest regressions for dashboard bugs found during bug hunting."""
 
+import html
+import re
 import unittest
 from pathlib import Path
 
@@ -26,11 +28,30 @@ def exceptions(app):
     return [str(error.value) for error in app.exception]
 
 
+def alert_titles(app):
+    """Titles of the shared alert items (dashboard/alerts.py) rendered on the page."""
+    return [
+        html.unescape(title)
+        for block in app.html
+        for title in re.findall(r'class="ax-item-title" title="[^"]*">([^<]*)</div>', block.value)
+    ]
+
+
+def alert_sources(app):
+    """The "src" metadata value of each alert item."""
+    return [
+        html.unescape(value).strip()
+        for block in app.html
+        for value in re.findall(r"<span><i>src</i>([^<]*)</span>", block.value)
+    ]
+
+
 def page_text(app):
     return (
         [item.value for item in app.markdown]
         + [item.value for item in app.caption]
         + [item.value for item in app.info]
+        + [re.sub(r"<[^>]+>", " ", item.value) for item in app.html]
     )
 
 
@@ -59,11 +80,12 @@ class DashboardRegressionTests(unittest.TestCase):
         frame["Source IP"] = frame["Source IP"].where(frame.index == 0)
         frame["Destination IP"] = frame["Destination IP"].where(frame.index == 0)
         app = run_detection(frame)
-        texts = page_text(app)
 
-        self.assertFalse(any("Source: nan" in text or "Destination: nan" in text for text in texts))
+        self.assertFalse(any("nan" in value.lower() for value in alert_sources(app)))
+        self.assertFalse(any(re.search(r"<i>(src|dst)</i> nan<", block.value, re.I) for block in app.html))
         # A column that is 0.5% filled is not accepted as the source IP field.
-        self.assertTrue(any("Source IP: not available in this CSV" in text for text in texts))
+        self.assertTrue(alert_sources(app))
+        self.assertTrue(all(value == "not in this CSV" for value in alert_sources(app)))
 
     def test_numeric_label_column_is_not_used_as_a_model_feature(self):
         frame = make_smoke_dataset(200).drop(columns=["Label", "Attack Type"])
@@ -139,9 +161,9 @@ class AlertContextRegressionTests(unittest.TestCase):
 
         self.assertEqual(exceptions(app), [])
         self.assertTrue(any("no source or destination IP address columns" in i.value for i in app.info))
-        cards = [m.value for m in app.markdown if m.value.startswith("Source")]
-        self.assertTrue(cards)
-        self.assertTrue(all(card == "Source IP: not available in this CSV" for card in cards))
+        sources = alert_sources(app)
+        self.assertTrue(sources)
+        self.assertTrue(all(value == "not in this CSV" for value in sources))
 
     def test_benign_labelled_alerts_are_described_and_attack_filter_works(self):
         app = run_detection(labelled_flows())
@@ -149,16 +171,14 @@ class AlertContextRegressionTests(unittest.TestCase):
         self.assertTrue(any(c.startswith("Dataset labels ('Label') on the") and "DDoS" in c for c in captions))
 
         app.multiselect(key="monitor_severity_filter").set_value(["Critical", "High", "Medium", "Low"]).run()
-        titles = [m.value for m in app.markdown if m.value in (
-            "**DDoS**", "**BENIGN (dataset label: no attack)**")]
+        titles = [t for t in alert_titles(app) if t in ("DDoS", "BENIGN (dataset label: no attack)")]
         self.assertTrue(titles)
-        self.assertNotIn("**BENIGN**", [m.value for m in app.markdown])
+        self.assertNotIn("BENIGN", alert_titles(app))
 
         app.toggle(key="monitor_attack_only").set_value(True).run()
-        titles = [m.value for m in app.markdown if m.value.startswith("**") and (
-            "DDoS" in m.value or "BENIGN" in m.value)]
+        titles = [t for t in alert_titles(app) if "DDoS" in t or "BENIGN" in t]
         self.assertTrue(titles)
-        self.assertTrue(all(title == "**DDoS**" for title in titles))
+        self.assertTrue(all(title == "DDoS" for title in titles))
 
     def test_warning_when_no_flagged_record_carries_an_attack_label(self):
         app = run_detection(labelled_flows(separable=False))

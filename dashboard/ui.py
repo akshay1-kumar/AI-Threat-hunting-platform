@@ -11,6 +11,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from dashboard.alerts import severity_badge  # noqa: F401  (re-exported for views)
 from dashboard.chart_theme import PLOTLY_CONFIG
 
 DESIGN_SYSTEM_PATH = Path(__file__).with_name("design_system.css")
@@ -20,6 +21,9 @@ DESIGN_SYSTEM_PATH = Path(__file__).with_name("design_system.css")
 PAGE_LABELS = {
     "Security Overview": "Overview",
     "Threat Dashboard": "Threat Hunting",
+    "Security Events": "Security Events",
+    "Network Analysis": "Network Analysis",
+    "Anomaly Detection": "Anomaly Detection",
     "Investigate Threats & Remedies": "Investigations",
     "Incident Management": "Incidents",
     "Threat Intelligence": "Threat Intelligence",
@@ -28,9 +32,13 @@ PAGE_LABELS = {
     "Model Performance": "Detection Models",
     "Reports & Analytics": "Reports",
 }
+# Sidebar group captions are drawn by design_system.css from this order.
 PAGE_GROUPS = {
     "Security Overview": "Monitor",
-    "Threat Dashboard": "Detect",
+    "Threat Dashboard": "Hunt",
+    "Security Events": "Hunt",
+    "Network Analysis": "Hunt",
+    "Anomaly Detection": "Hunt",
     "Investigate Threats & Remedies": "Respond",
     "Incident Management": "Respond",
     "Threat Intelligence": "Intelligence",
@@ -75,6 +83,13 @@ def topbar_html(page: str, dataset: dict | None, model: dict | None) -> str:
             f'<div class="ath-seg"><span class="ath-dot active"></span><span class="k">Model</span>'
             f'<b>{escape(model["name"])}</b>{model["flagged"]:,} flagged</div>'
         )
+        if model.get("open_alerts") is not None:
+            tone = "crit" if model["open_alerts"] else "ok"
+            model_seg += (
+                f'<div class="ath-seg" title="Critical and High alerts not yet acknowledged">'
+                f'<span class="ath-dot {tone}"></span><span class="k">Alerts</span>'
+                f'<b>{model["open_alerts"]:,}</b>open</div>'
+            )
     else:
         model_seg = '<div class="ath-seg"><span class="ath-dot"></span><span class="k">Model</span>not run</div>'
     return (
@@ -102,14 +117,6 @@ def section(title: str, note: str | None = None) -> None:
     st.subheader(title, anchor=False)
     if note:
         st.caption(note)
-
-
-def severity_badge(severity: str, text: str | None = None) -> str:
-    """Severity pill; ``text`` overrides the label (for example "High · 12")."""
-    tone = str(severity).lower()
-    if tone not in {"critical", "high", "medium", "low", "normal", "info"}:
-        tone = "info"
-    return f'<span class="ath-badge {tone}">{escape(text if text is not None else str(severity))}</span>'
 
 
 def chart(figure, *, key: str, height: int | None = None, alt: str | None = None, **options):
@@ -140,7 +147,7 @@ def chart_view(figure, *, key: str, width="stretch", **options):
 # ---------------------------------------------------------------------------
 
 SEVERITY_HEX = {
-    "Critical": "#EF4D5A", "High": "#F08A3E", "Medium": "#E8B33E", "Low": "#3BB58A", "Normal": "#4A5160",
+    "Critical": "#FF405B", "High": "#FF9F43", "Medium": "#FACC15", "Low": "#22D3A6", "Normal": "#475569",
 }
 
 
@@ -176,7 +183,7 @@ def severity_strip_html(counts: dict, total: int, order=("Critical", "High", "Me
     segments, legend = [], []
     for name in order:
         value = int(counts.get(name, 0))
-        colour = SEVERITY_HEX.get(name, "#4A5160")
+        colour = SEVERITY_HEX.get(name, "#475569")
         if value:
             segments.append(f'<i style="flex:{value} 0 0;background:{colour}" title="{escape(name)}: {value:,}"></i>')
         legend.append(
@@ -191,23 +198,6 @@ def severity_strip_html(counts: dict, total: int, order=("Critical", "High", "Me
 
 def severity_strip(counts: dict, total: int, order=("Critical", "High", "Medium", "Low", "Normal")) -> None:
     st.html(severity_strip_html(counts, total, order))
-
-
-def finding_rows_html(rows) -> str:
-    """Dense findings list. ``rows`` holds dicts with severity, title, meta
-    (list of (label, value)) and score (preformatted string or None)."""
-    items = []
-    for row in rows:
-        meta = " &nbsp; ".join(
-            f"{escape(str(label))} <b>{escape(str(value))}</b>" for label, value in row.get("meta", [])
-        )
-        score = row.get("score")
-        items.append(
-            f'<div class="ath-row">{severity_badge(row["severity"])}<div class="main">'
-            f'<div class="title">{escape(str(row["title"]))}</div><div class="meta">{meta}</div></div>'
-            f'<div class="score">{escape(score) if score else ""}</div></div>'
-        )
-    return f'<div class="ath-list">{"".join(items)}</div>'
 
 
 def situation(lead_html: str, sub_html: str | None = None) -> None:

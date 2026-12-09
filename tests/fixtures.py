@@ -39,17 +39,28 @@ def detection_context(rows=60):
     }
 
 
-# Threat Hunting results are split into tabs that render only when open
-# (dashboard/app.py, HUNT_TABS). Tests open the tab that holds what they check.
-HUNT_TABS = ["Overview", "Events", "Network", "Model", "Data & export"]
+# Detection results are spread over views (dashboard/app.py): the Threat
+# Hunting page keeps "Overview" and "Data & export" as lazy tabs, and the
+# Events / Network / Model views are their own routes. Tests open the view
+# that holds what they check; the labels below name all five.
+HUNT_TABS = ["Overview", "Data & export"]
+RESULT_VIEWS = {
+    "Overview": ("Threat Dashboard", "Overview"),
+    "Events": ("Security Events", None),
+    "Network": ("Network Analysis", None),
+    "Model": ("Anomaly Detection", None),
+    "Data & export": ("Threat Dashboard", "Data & export"),
+}
 
 
 def open_hunt_tab(app, label):
-    app.session_state["hunt_view"] = label
-    return app.run()
+    page, tab = RESULT_VIEWS[label]
+    if tab is not None:
+        app.session_state["hunt_view"] = tab
+    return app.radio(key="app_page").set_value(page).run()
 
 
 def visit_hunt_tabs(app):
-    """Open each results tab in turn and yield the app rendered with it."""
-    for label in HUNT_TABS:
+    """Open each results view in turn and yield the app rendered with it."""
+    for label in RESULT_VIEWS:
         yield label, open_hunt_tab(app, label)

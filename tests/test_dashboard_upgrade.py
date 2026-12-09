@@ -18,13 +18,14 @@ APP_PATH = str(ROOT / "dashboard" / "app.py")
 # Internal page values (stable: other pages navigate by them) and the labels
 # the sidebar shows for them, in sidebar order.
 PAGES = [
-    "Security Overview", "Threat Dashboard", "Investigate Threats & Remedies",
-    "Incident Management", "Threat Intelligence", "MITRE ATT&CK", "MITRE D3FEND",
-    "Model Performance", "Reports & Analytics",
+    "Security Overview", "Threat Dashboard", "Security Events", "Network Analysis", "Anomaly Detection",
+    "Investigate Threats & Remedies", "Incident Management", "Threat Intelligence", "MITRE ATT&CK",
+    "MITRE D3FEND", "Model Performance", "Reports & Analytics",
 ]
 PAGE_LABELS = [
-    "Overview", "Threat Hunting", "Investigations", "Incidents", "Threat Intelligence",
-    "MITRE ATT&CK", "MITRE D3FEND", "Detection Models", "Reports",
+    "Overview", "Threat Hunting", "Security Events", "Network Analysis", "Anomaly Detection",
+    "Investigations", "Incidents", "Threat Intelligence", "MITRE ATT&CK", "MITRE D3FEND",
+    "Detection Models", "Reports",
 ]
 
 
@@ -78,7 +79,7 @@ class ConsistencyTests(unittest.TestCase):
     def test_critical_is_red_everywhere(self):
         # Palette from the UI brief; Python charts, the design system CSS and
         # the React control room must agree.
-        expected = {"Critical": "#EF4D5A", "High": "#F08A3E", "Medium": "#E8B33E", "Low": "#3BB58A"}
+        expected = {"Critical": "#FF405B", "High": "#FF9F43", "Medium": "#FACC15", "Low": "#22D3A6"}
         react_css = (ROOT / "dashboard/components/soc_control_room/src/styles.css").read_text(encoding="utf-8").lower()
         design_css = (ROOT / "dashboard/design_system.css").read_text(encoding="utf-8").lower()
         for severity, colour in expected.items():

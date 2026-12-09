@@ -9,6 +9,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard.alerts import alert_card_html
 from dashboard.ui import chart_view, page_header
 
 from dashboard.views.mitre_attack import knowledge_base, mapping_report
@@ -105,13 +106,19 @@ def _create_form(context: dict, store: IncidentStore) -> None:
 
 def _detail(store: IncidentStore, incident_id: str) -> None:
     incident = store.get(incident_id)
-    st.subheader(f"{incident.id} · {escape_markdown(incident.title)}")
-    header = st.columns(5)
-    header[0].metric("Severity", incident.severity)
-    header[1].metric("Status", incident.status)
-    header[2].metric("Records", f"{len(incident.record_ids):,}")
-    header[3].metric("IOCs", f"{len(incident.iocs):,}")
-    header[4].metric("Risk", (incident.risk or {}).get("rating", "Not assessed"))
+    st.html(alert_card_html(
+        incident.severity, incident.title, kicker=f"Incident {incident.id}",
+        metadata=[
+            ("Status", incident.status),
+            ("Risk", (incident.risk or {}).get("rating", "Not assessed")),
+            ("Records", f"{len(incident.record_ids):,}", "mono"),
+            ("IOCs", f"{len(incident.iocs):,}", "mono"),
+            ("Created", str(incident.created_at)[:19].replace("T", " "), "mono"),
+            ("Updated", str(incident.updated_at)[:19].replace("T", " "), "mono"),
+            ("Dataset", (incident.dataset or {}).get("name"), "mono"),
+            ("Techniques", ", ".join(t["id"] for t in incident.techniques) or None, "mono"),
+        ],
+    ))
 
     summary_tab, evidence_tab, actions_tab, timeline_tab, manage_tab, export_tab = st.tabs(
         ["Summary & risk", "Evidence", "Actions", "Timeline & notes", "Status & severity", "Export"]

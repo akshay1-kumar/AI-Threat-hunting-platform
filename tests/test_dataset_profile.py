@@ -269,6 +269,9 @@ class DynamicDashboardTests(unittest.TestCase):
         self.assertNotIn("detection_results", app.session_state)
         self.assertNotIn("map_severity_filter", app.session_state)
         self.assertNotIn("Global Threat Map", subheaders(app))
+        # The Network Analysis route now explains that detection has not run.
+        self.assertTrue(any("Detection not run" in h.value for h in app.html))
+        app.radio(key="app_page").set_value("Threat Dashboard").run()
         self.assertTrue(any("Click Start Threat Detection" in i.value for i in app.info))
         self.assertEqual(app.session_state["dataset_profile"].rows, 120)
 
