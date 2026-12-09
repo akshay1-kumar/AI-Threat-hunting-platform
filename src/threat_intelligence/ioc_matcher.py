@@ -95,7 +95,7 @@ def parse_indicator(value: str, *, source: str = "manual") -> Indicator:
             host_is_public = ipaddress.ip_address(host).is_global
         except ValueError:
             if not _valid_domain(host):
-                raise ValueError("The URL host is not a valid domain or IP address.")
+                raise ValueError("The URL host is not a valid domain or IP address.") from None
             host_is_public = _is_public_domain(host)
         return Indicator(text, IndicatorType.URL, is_public=host_is_public, source=source)
 

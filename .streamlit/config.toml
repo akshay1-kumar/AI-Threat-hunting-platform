@@ -1,5 +1,7 @@
 [server]
-maxUploadSize = 1024
+# MB. Parsing plus feature selection needs several times the file size in RAM;
+# 500 MB fits every documented benchmark day file (largest about 385 MB).
+maxUploadSize = 500
 
 [theme]
 base = "dark"

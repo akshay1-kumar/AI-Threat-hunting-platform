@@ -1,6 +1,7 @@
 
 import sys
 import hashlib
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,9 @@ import streamlit.components.v2 as components_v2
 from sklearn.model_selection import GroupShuffleSplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# Handlers below show a short message in the UI; the full traceback goes to
+# the server log (the terminal running Streamlit) for diagnosis.
+LOGGER = logging.getLogger("ai_threat_hunting.dashboard")
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.data_loader import load_csv
@@ -43,6 +47,7 @@ from src.soc_dashboard_queue import select_ranked_events_per_severity
 from src.model_comparison import reference_percentiles, signal_strength
 from src.timestamps import infer_dayfirst, parse_timestamps
 from src.run_registry import save_run
+from src.safe_output import csv_export_bytes, escape_markdown
 from dashboard.views.threat_intelligence import render_threat_intelligence_page
 from dashboard.views.mitre_attack import render_mitre_attack_page
 from dashboard.views.mitre_defend import render_mitre_defend_page
@@ -404,11 +409,11 @@ def render_investigation_documentation(
     notes_key = str(case_key)
 
     st.markdown("### Investigation Record")
-    st.markdown(f"**Source IP address:** {source_ip}")
-    st.markdown(f"**Destination IP address:** {destination_ip}")
-    st.markdown(f"**Event type:** {event_type_text}")
-    st.markdown(f"**Time of activity:** {activity_time}")
-    st.markdown(f"**Why the event was flagged:** {why_flagged}")
+    st.markdown(f"**Source IP address:** {escape_markdown(source_ip)}")
+    st.markdown(f"**Destination IP address:** {escape_markdown(destination_ip)}")
+    st.markdown(f"**Event type:** {escape_markdown(event_type_text)}")
+    st.markdown(f"**Time of activity:** {escape_markdown(activity_time)}")
+    st.markdown(f"**Why the event was flagged:** {escape_markdown(why_flagged)}")
     observations = st.text_area(
         "Investigation observations",
         value=notes_by_case.get(notes_key, ""),
@@ -447,7 +452,7 @@ def render_investigation_documentation(
     )
     download_column.download_button(
         "Download investigation record",
-        data=report.to_csv(index=False).encode("utf-8"),
+        data=csv_export_bytes(report),
         file_name=f"threat_investigation_{filename_suffix}.csv",
         mime="text/csv",
         key=f"download_investigation_record_{notes_key}",
@@ -892,9 +897,9 @@ def render_alert_monitoring(dataset, results, label_column):
                     f"<span class='soc-severity {badge_class}'>{severity}</span>",
                     unsafe_allow_html=True,
                 )
-                detail_cols[1].markdown(f"**{event['_event_type']}**")
+                detail_cols[1].markdown(f"**{escape_markdown(event['_event_type'])}**")
                 detail_cols[2].markdown(
-                    f"Source: {display_record_value(event[source_column])}"
+                    f"Source: {escape_markdown(display_record_value(event[source_column]))}"
                     if source_column
                     else "Source IP: not in this CSV"
                 )
@@ -904,9 +909,9 @@ def render_alert_monitoring(dataset, results, label_column):
                 )
                 detail_cols[4].markdown("Acknowledged" if is_acknowledged else "New")
                 if destination_column:
-                    st.caption(f"Destination: {display_record_value(event[destination_column])}")
+                    st.caption(f"Destination: {escape_markdown(display_record_value(event[destination_column]))}")
                 if timestamp_column:
-                    st.caption(f"Dataset time: {display_record_value(event.get(timestamp_column))}")
+                    st.caption(f"Dataset time: {escape_markdown(display_record_value(event.get(timestamp_column)))}")
                 actions = st.columns([1, 1, 5])
                 if actions[0].button("Investigate", key=f"soc_investigate_{record_index}"):
                     st.session_state["investigation_anomaly_record"] = record_index
@@ -1588,7 +1593,7 @@ def render_record_attack_mapping(attack_type):
         f"**{rule.technique_id} · {kb.display_name(rule.technique_id)}** "
         f"({', '.join(kb.tactic_names(rule.technique_id))}) · {rule.confidence} confidence"
     )
-    st.caption(f"Evidence: dataset label '{attack_type}'. {rule.rationale}")
+    st.caption(f"Evidence: dataset label '{escape_markdown(attack_type)}'. {rule.rationale}")
     if st.button("View D3FEND countermeasures", key=f"record_d3fend_{rule.technique_id}"):
         st.session_state["d3fend_focus_technique"] = rule.technique_id
         st.session_state["_soc_next_app_page"] = "MITRE D3FEND"
@@ -2057,6 +2062,29 @@ def cached_feature_selection(df, fingerprint, label_column=None):
     return features, report
 
 
+NEAR_PERFECT_ACCURACY = 0.995
+
+
+def render_heldout_sample_note(metrics):
+    """Show how many records back the held-out metrics, and flag near-perfect scores."""
+    confusion = metrics["confusion_matrix"]
+    normal = confusion["true_negative"] + confusion["false_positive"]
+    attack = confusion["false_negative"] + confusion["true_positive"]
+    st.caption(
+        f"Held-out test set: {normal:,} normal and {attack:,} attack records. "
+        "Small classes make percentages move in large steps."
+    )
+    if metrics["accuracy"] >= NEAR_PERFECT_ACCURACY:
+        st.warning(
+            "Near-perfect held-out accuracy usually means the attacks in this file are "
+            "trivially separable (for example one feature, a port, or a capture artifact "
+            "distinguishes them), not that the model will perform this well on other "
+            "traffic. Duplicate rows are already kept within one partition. Validate on a "
+            "different capture before citing this figure.",
+            icon=":material/priority_high:",
+        )
+
+
 def render_supervised_evaluation(df, label_column):
     """Run and display a grouped held-out evaluation for labelled data."""
     st.divider()
@@ -2079,6 +2107,7 @@ def render_supervised_evaluation(df, label_column):
                 st.session_state.pop("supervised_evaluation", None)
                 st.warning(result.get("reason", "Evaluation is unavailable."))
         except Exception as error:
+            LOGGER.exception("Supervised evaluation failed")
             st.session_state.pop("supervised_evaluation", None)
             st.error(f"Supervised evaluation failed: {error}")
 
@@ -2113,6 +2142,7 @@ def render_supervised_evaluation(df, label_column):
         ),
     ):
         column.metric(title, f"{metrics[key] * 100:.2f}%")
+    render_heldout_sample_note(metrics)
 
     validation = result["validation_metrics"]
     st.caption(
@@ -2216,7 +2246,7 @@ def render_supervised_evaluation(df, label_column):
         height=400,
     )
 
-    csv_data = report.to_csv(index=False).encode("utf-8")
+    csv_data = csv_export_bytes(report)
     st.download_button(
         label="Download Held-out Evaluation Report",
         data=csv_data,
@@ -2288,6 +2318,7 @@ def render_torch_evaluation(df, label_column):
                 st.session_state.pop("torch_evaluation", None)
                 st.warning(evaluation.get("reason", "PyTorch evaluation is unavailable."))
         except Exception as error:
+            LOGGER.exception("PyTorch held-out evaluation failed")
             st.session_state.pop("torch_evaluation", None)
             st.error(f"PyTorch evaluation failed: {error}")
 
@@ -2307,6 +2338,7 @@ def render_torch_evaluation(df, label_column):
         st.metric("Precision", f"{metrics['precision'] * 100:.2f}%")
         st.metric("Recall", f"{metrics['recall'] * 100:.2f}%")
         st.metric("F1 score", f"{metrics['f1_score'] * 100:.2f}%")
+    render_heldout_sample_note(metrics)
 
     validation = result["validation_metrics"]
     st.caption(
@@ -2421,7 +2453,7 @@ def render_torch_evaluation(df, label_column):
     )
     st.download_button(
         "Download PyTorch held-out evaluation report",
-        data=report.to_csv(index=False).encode("utf-8"),
+        data=csv_export_bytes(report),
         file_name="pytorch_autoencoder_held_out_report.csv",
         mime="text/csv",
         key="download_torch_evaluation",
@@ -2665,7 +2697,9 @@ try:
         st.session_state["dataset_fingerprint"] = fingerprint
         with st.status("Reading the uploaded CSV…", expanded=False) as load_status:
             uploaded_file.seek(0)
-            st.session_state["dataset_sha256"] = hashlib.sha256(uploaded_file.getvalue()).hexdigest()
+            # Hash the upload buffer in place; getvalue() would copy the whole file.
+            with uploaded_file.getbuffer() as upload_view:
+                st.session_state["dataset_sha256"] = hashlib.sha256(upload_view).hexdigest()
             df = load_csv(uploaded_file)
             missing_value_count = int(df.isna().sum().sum())
             st.session_state["uploaded_dataset"] = df
@@ -2684,6 +2718,7 @@ try:
     )
 
 except Exception as error:
+    LOGGER.exception("Dataset load failed")
 
     clear_detection_state()
 
@@ -2842,6 +2877,7 @@ try:
     features, feature_report = cached_feature_selection(df, fingerprint, label_column)
 
 except Exception as error:
+    LOGGER.exception("Feature selection failed")
 
     st.error(f"Feature selection failed: {error}")
 
@@ -3277,6 +3313,7 @@ if st.button(
             )
             st.session_state["detection_info"]["run_id"] = run_id
         except Exception as error:
+            LOGGER.exception("Saving the run configuration failed")
             st.warning(f"The run configuration could not be saved: {error}")
         if torch_model is not None:
             st.session_state["torch_detection_model"] = torch_model
@@ -3290,6 +3327,7 @@ if st.button(
         st.success("Threat detection completed!")
 
     except Exception as error:
+        LOGGER.exception("Threat detection failed")
 
         st.error(f"Threat detection failed: {error}")
 
@@ -3454,6 +3492,7 @@ if labels_are_usable and not saved_evaluation:
                 "Held-out accuracy is unavailable for this dataset.",
             )
         except Exception as error:
+            LOGGER.exception("Held-out accuracy calculation failed")
             st.session_state["heldout_accuracy_error"] = str(error)
 
 if st.session_state.get("heldout_accuracy_error"):
@@ -3558,7 +3597,7 @@ if suspicious_count > 0:
     
     st.error(
         f"{suspicious_count:,} suspicious records detected: "
-        f"{critical_count:,} Critical, {high_count:,} High, and "
+        f"{critical_count:,} Critical, {high_count:,} High, "
         f"{medium_count:,} Medium, and {low_count:,} Low. Review Critical records first."
     )
 
@@ -3660,6 +3699,7 @@ if st.session_state.get("torch_detection_model") is not None and suspicious_coun
                 error_frame.mean(axis=1).rename("Reconstruction error")
             )
         except Exception as error:
+            LOGGER.exception("Feature reconstruction analysis failed")
             st.warning(f"Feature reconstruction analysis failed: {error}")
 
     feature_error_summary = st.session_state.get("torch_feature_error_summary")
@@ -3788,7 +3828,7 @@ st.caption("Prepare the complete CSV only when you need it; large dataset export
 if st.button("Prepare complete detection report", key="prepare_threat_report"):
     with st.spinner("Building the complete report from the uploaded dataset..."):
         report = original_dataset.join(results, rsuffix="_model")
-        st.session_state["threat_report_csv"] = report.to_csv(index=False).encode("utf-8")
+        st.session_state["threat_report_csv"] = csv_export_bytes(report)
 if "threat_report_csv" in st.session_state:
     st.download_button(
         label="Download Complete Detection Report",

@@ -11,6 +11,7 @@ import streamlit as st
 
 from dashboard.views.incident_management import incident_store
 from src.incident.incident_manager import SEVERITIES, STATUSES
+from src.safe_output import csv_export_bytes
 from src.soc_visualizations import SEVERITY_COLORS
 
 OPEN_STATUSES = {"Open", "Investigating", "Contained"}
@@ -95,7 +96,7 @@ def render_reports_page(_context=None) -> None:
     st.markdown("#### Incident register")
     st.dataframe(frame, hide_index=True, width="stretch")
     exports = st.columns(2)
-    exports[0].download_button("Download register (CSV)", frame.to_csv(index=False).encode("utf-8"),
+    exports[0].download_button("Download register (CSV)", csv_export_bytes(frame),
                                file_name="incident_register.csv", mime="text/csv", key="reports_csv")
     exports[1].download_button(
         "Download all incidents (JSON)",

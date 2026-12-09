@@ -40,13 +40,13 @@ def load_csv(file):
 
         return df
 
-    except pd.errors.EmptyDataError:
-        raise ValueError("The uploaded file contains no data.")
+    except pd.errors.EmptyDataError as error:
+        raise ValueError("The uploaded file contains no data.") from error
 
-    except UnicodeDecodeError:
+    except UnicodeDecodeError as error:
         raise ValueError(
             "Unable to read the CSV encoding. Please upload a UTF-8 CSV."
-        )
+        ) from error
 
-    except pd.errors.ParserError:
-        raise ValueError("The CSV file format is invalid.")
+    except pd.errors.ParserError as error:
+        raise ValueError("The CSV file format is invalid.") from error

@@ -242,7 +242,7 @@ class BaseProvider:
                 response = self._session.get(
                     url, params=params, headers=self._headers(), timeout=self.timeout
                 )
-            except requests.Timeout as error:
+            except requests.Timeout:
                 failure = f"{self.name} did not respond within {self.timeout:.0f}s."
                 retry_after = None
             except requests.RequestException as error:

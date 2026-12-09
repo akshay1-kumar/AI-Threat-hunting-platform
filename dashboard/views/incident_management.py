@@ -13,6 +13,7 @@ from dashboard.views.mitre_attack import knowledge_base, mapping_report
 from src.incident.evidence_collector import collect_evidence, suggested_severity
 from src.incident.incident_manager import LEVELS, SEVERITIES, STATUSES, TRANSITIONS, IncidentStore
 from src.incident.report_builder import render_html, render_pdf
+from src.safe_output import escape_markdown
 from src.threat_intelligence.ioc_matcher import parse_indicator
 
 MAX_SELECTABLE = 300
@@ -102,7 +103,7 @@ def _create_form(context: dict, store: IncidentStore) -> None:
 
 def _detail(store: IncidentStore, incident_id: str) -> None:
     incident = store.get(incident_id)
-    st.subheader(f"{incident.id} · {incident.title}", icon=":material/report:")
+    st.subheader(f"{incident.id} · {escape_markdown(incident.title)}", icon=":material/report:")
     header = st.columns(5)
     header[0].metric("Severity", incident.severity)
     header[1].metric("Status", incident.status)
@@ -165,7 +166,7 @@ def _detail(store: IncidentStore, incident_id: str) -> None:
                    "or changes anything itself.", icon=":material/gpp_maybe:")
         for action in incident.actions:
             with st.container(border=True):
-                st.markdown(f"**{action['id']} · {action['state']}** — {action['description']}")
+                st.markdown(f"**{action['id']} · {action['state']}** — {escape_markdown(action['description'])}")
                 st.caption(f"Source: {action['source']}"
                            + (f" · decided by {action['decided_by']} at {action['decided_at']}" if action["decided_by"] else "")
                            + (f" · {action['note']}" if action["note"] else ""))

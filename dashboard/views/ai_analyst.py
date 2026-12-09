@@ -9,6 +9,7 @@ from src.genai.llm_client import LLMUnavailable, OllamaClient
 from src.genai.rag_engine import build_corpus
 from src.genai.report_generator import ai_report, evidence_report
 from src.genai.threat_analyzer import TASKS, run_analysis
+from src.safe_output import escape_markdown
 
 MAX_HISTORY = 10
 
@@ -31,7 +32,7 @@ def _corpus(context: dict | None, selected_record=None):
 def _render_evidence(items) -> None:
     with st.expander(f"Evidence given to the model ({len(items)} items)"):
         for item in items:
-            st.markdown(f"**[{item.id}] {item.title}** · {item.kind}")
+            st.markdown(f"**\\[{item.id}\\] {escape_markdown(item.title)}** · {escape_markdown(item.kind)}")
             # Evidence includes dataset and provider text: show it as plain text.
             st.text(item.text)
             if item.untrusted_instructions_removed:

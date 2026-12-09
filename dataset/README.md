@@ -24,7 +24,7 @@ The official page makes the dataset available to researchers and requests citati
   aws s3 cp "s3://cse-cic-ids2018/Processed Traffic Data for ML Algorithms/Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv" "dataset/CIC-IDS2018/Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv" --no-sign-request --region ca-central-1
   ```
 
-- Generate the local, stratified 100k-row evaluator sample with `python -m tests.create_ids2018_sample`. It writes `dataset/CIC-IDS2018/sample/Wednesday-14-02_sample_100k.csv`, which is ignored by Git.
+- Generate the local, stratified 100k-row evaluator sample with `python -m research.create_ids2018_sample`. It writes `dataset/CIC-IDS2018/sample/Wednesday-14-02_sample_100k.csv`, which is ignored by Git.
 - Attribution: CSE-CIC-IDS2018, accessed November 24, 2026, from the [AWS Open Data Registry](https://registry.opendata.aws/cse-cic-ids2018/). Also cite I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, “Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization,” ICISSP, 2018.
 
 The provider permits redistribution and mirroring when each use or redistribution includes dataset attribution and a link to the AWS dataset page. This project does not redistribute the full file or generated sample; it links to the provider and includes the required citation here.

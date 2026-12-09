@@ -1,4 +1,5 @@
 
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -88,6 +89,12 @@ def main():
     if not SOURCE_FILE.exists():
         raise FileNotFoundError(
             f"Source dataset not found: {SOURCE_FILE}"
+        )
+
+    if OUTPUT_FILE.exists() and "--force" not in sys.argv[1:]:
+        raise SystemExit(
+            f"{OUTPUT_FILE} already exists and was not changed. "
+            "Re-run with --force to regenerate it."
         )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

@@ -19,6 +19,29 @@ from sklearn.model_selection import StratifiedGroupKFold, train_test_split
 from src.feature_selector import select_features
 
 
+# Held-out metrics from a handful of rows are not meaningful: a 10-row CSV
+# produced "100% accuracy" from two test records. Both the validation fold
+# (threshold/model selection) and the test fold (reported metrics) must hold
+# at least this many records of each class.
+MIN_HELDOUT_RECORDS_PER_CLASS = 5
+
+
+def heldout_size_problem(y_validation, y_test, minimum=MIN_HELDOUT_RECORDS_PER_CLASS):
+    """Return a user-facing reason when a held-out fold is too small, else None."""
+    for fold_name, values in (("validation", y_validation), ("test", y_test)):
+        values = np.asarray(values)
+        normal = int(np.sum(values == 0))
+        attack = int(np.sum(values == 1))
+        if normal < minimum or attack < minimum:
+            return (
+                f"The {fold_name} partition has {normal:,} normal and {attack:,} attack "
+                f"records; at least {minimum} of each are needed for meaningful held-out "
+                "metrics. Upload more labelled records (both classes) or use unsupervised "
+                "anomaly detection."
+            )
+    return None
+
+
 LABEL_COLUMNS = {
     "label", "class", "category", "target",
     "attack_cat", "attack category",
@@ -557,6 +580,9 @@ def evaluate_torch_autoencoder(
     y_train = labels.iloc[train_indices].to_numpy()
     y_validation = labels.iloc[validation_indices].to_numpy()
     y_test = labels.iloc[test_indices].to_numpy()
+    size_problem = heldout_size_problem(y_validation, y_test)
+    if size_problem:
+        return {"available": False, "reason": size_problem}
 
     # Fit selection and imputation on benign training records only so attack
     # distributions do not influence the one-class model's preprocessing.
@@ -742,6 +768,9 @@ def evaluate_supervised_model(df, random_state=42, n_estimators=300):
     y_train = labels.iloc[train_indices].to_numpy()
     y_validation = labels.iloc[validation_indices].to_numpy()
     y_test = labels.iloc[test_indices].to_numpy()
+    size_problem = heldout_size_problem(y_validation, y_test)
+    if size_problem:
+        return {"available": False, "reason": size_problem}
 
     raw_train = drop_label_like_columns(
         df.iloc[train_indices].drop(columns=[label_column])

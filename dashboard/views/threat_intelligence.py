@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from src.audit_log import read_audit_events
+from src.safe_output import escape_markdown
 from src.threat_intelligence import (
     ThreatIntelService,
     Verdict,
@@ -117,7 +118,7 @@ def _render_results(enrichments) -> None:
     )
 
     for item in enrichments:
-        with st.expander(f"{item.indicator.value} · {VERDICT_LABELS[item.verdict]}"):
+        with st.expander(f"{escape_markdown(item.indicator.value)} · {VERDICT_LABELS[item.verdict]}"):
             rows = []
             for result in item.results:
                 rows.append({

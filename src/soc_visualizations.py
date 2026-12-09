@@ -221,7 +221,6 @@ def build_geospatial_threats(
     A generic latitude/longitude pair becomes a record marker; attack paths are
     emitted only when source and destination coordinate pairs both exist.
     """
-    empty = pd.DataFrame()
     if not isinstance(dataset, pd.DataFrame) or dataset.empty:
         return {"available": False, "reason": "No uploaded traffic records are available."}
     if not isinstance(results, pd.DataFrame) or results.empty or "prediction" not in results:

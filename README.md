@@ -128,7 +128,7 @@ python -m unittest tests.test_label_normalization tests.test_soc_visualizations 
 node --test tests/test_soc_control_room_sorting.mjs tests/test_soc_control_room_mount.mjs
 ```
 
-The full CIC-IDS2018 and UNSW-NB15 evaluator commands require their documented local files. For CIC-IDS2018, download the representative flow CSV and generate the evaluator's 100k sample with `python -m tests.create_ids2018_sample` first:
+The full CIC-IDS2018 and UNSW-NB15 evaluator commands require their documented local files. For CIC-IDS2018, download the representative flow CSV and generate the evaluator's 100k sample with `python -m research.create_ids2018_sample` first:
 
 ```powershell
 python -u -m tests.test_evaluator
