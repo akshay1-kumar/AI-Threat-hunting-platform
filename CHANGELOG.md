@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-10 · Visual effects layer (v3.1)
+
+### Added
+- `dashboard/effects/`: one centralised effects layer. `design_system.css` keeps layout; this layer adds light and motion.
+  - `ambient.js` is a single canvas particle engine mounted once per page as a Streamlit Components v2 module.
+    - **Particles:** three depth layers (dim far dust, drifting cyan and blue particles, rare large glows), with violet as an occasional accent. Particles fade in and out and drift on gently curved paths, with faint links between nearby mid-layer particles.
+    - **Performance:** glow is drawn from pre-rendered sprites; device pixel ratio is capped at 1.5; resize handling is debounced.
+    - **Lifecycle:** one global engine whatever the number of reruns, so there is never a duplicate canvas or loop. The loop stops while the tab is hidden. Under reduced motion it draws one static frame.
+    - **Placement:** fewer particles and no links on phones. The canvas sits behind the app at z-index −1 and never takes pointer events.
+  - `effects.css`:
+    - motion tokens (hover 150 ms, buttons 180 ms, navigation 220 ms, modal 220 ms, charts 600 ms, ambient 26 s)
+    - four glow levels in cyan, plus blue, violet, critical and high glows, and particle tokens read by the engine
+    - an ambient background of drifting light spots and a faint edge-faded grid
+    - resting glow on panels, metric bands and alert lists
+    - hover lift and glow on interactive cards
+    - a one-time light sweep on the focused alert
+    - primary buttons with a cyan-to-blue gradient, a hover sheen and a pressed state
+    - a glowing navigation indicator that grows in, glowing tab highlights and focused inputs
+    - status dots that glow; the critical dot pulses three times only
+    - section-header accents and empty-state constellations
+    - **Alerts:** a fade, rise and scale entrance, and a one-time red or amber border flash for Critical and High alerts. The dialog frame carries the alert's severity light. Notification items arrive in a short stagger.
+    - **Charts:** traces reveal left to right, bars grow, lines glow softly, pie slices and heatmaps fade in, and bars and slices light on hover.
+    - **Network graph:** nodes glow blue. Paths with flagged flows show their source-to-destination direction for six cycles.
+    - **Loading:** Streamlit's real spinner, progress bar (gradient with shimmer), skeleton and running status are restyled. No progress values are invented.
+- Selected-host halo in the network graph, drawn from the actual selection. The default host is now chosen before drawing, and a click redraws once so the halo follows it.
+- Chart theme: cyan-edged tooltips, cyan spike lines and dimmed unselected points.
+- React event board aligned to the same glow levels and primary gradient. `dist/` was rebuilt.
+- Tests:
+  - `tests/test_effects.py`: tokens exist and durations stay in range; no keyframe animates a layout property; only ambient and loading animations loop; the canvas never takes pointer events; there are no `<` characters in either stylesheet.
+  - `tests/test_ambient_fx.mjs`: particle budget, depth layers, violet share, drift speed, edge wrapping, fade range, and the no-window guard.
+
 ## 2026-12-10 · Design system v3 ("Command Center")
 
 ### Added

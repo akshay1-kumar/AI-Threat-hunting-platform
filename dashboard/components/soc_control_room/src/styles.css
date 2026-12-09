@@ -201,3 +201,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid #00D9FF; outline-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Effects layer alignment (dashboard/effects/effects.css): same glow levels and primary gradient. */
+.scr-console { box-shadow: 0 0 0 1px rgba(0, 217, 255, .03), 0 12px 32px -20px rgba(0, 217, 255, .22); }
+.scr-event-row.is-selected { box-shadow: inset 2px 0 #00D9FF, 0 0 0 1px rgba(0, 217, 255, .20), 0 0 16px -4px rgba(0, 217, 255, .30); }
+.scr-investigate-button { background: linear-gradient(135deg, #00D9FF 0%, #1FB4FF 55%, #397BFF 100%); color: #04121A; border-color: rgba(0, 217, 255, .85); box-shadow: 0 0 0 1px rgba(0, 217, 255, .25), 0 6px 18px -8px rgba(0, 217, 255, .65); }
+.scr-investigate-button:hover { transform: none; filter: brightness(1.08); box-shadow: 0 0 0 1px rgba(0, 217, 255, .65), 0 0 28px -2px rgba(0, 217, 255, .55); }
+.scr-filter.is-active { box-shadow: 0 0 12px -3px rgba(0, 217, 255, .45); }
+@media (prefers-reduced-motion: reduce) { .scr-console *, .scr-console *::before, .scr-console *::after { animation: none !important; transition: none !important; } }

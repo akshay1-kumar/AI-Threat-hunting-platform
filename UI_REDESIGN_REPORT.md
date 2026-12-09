@@ -1,4 +1,4 @@
-# UI Redesign Report: v3 "Command Center"
+# UI Redesign Report: v3 "Command Center" with the v3.1 effects layer
 
 Date: 2026-12-10. This version is still built inside Streamlit. The Python backend, models, CSV pipeline and Streamlit Cloud deployment are unchanged. There are no new dependencies, and nothing on screen is invented: every number, alert and chart comes from the uploaded CSV and the detection run. Earlier reports are in git history (v1: 71e9451, v2: ee1f578).
 
@@ -11,13 +11,32 @@ Date: 2026-12-10. This version is still built inside Streamlit. The Python backe
   - cyan #00D9FF for interaction and focus
   - electric blue #397BFF for secondary analysis
   - violet #9B6DFF for model output (scores)
-- **Severity:** Critical #FF405B, High #FF9F43, Medium #FACC15, Low #22D3A6. These colours are used only for classifications. There is no neon and no glow.
+- **Severity:** Critical #FF405B, High #FF9F43, Medium #FACC15, Low #22D3A6. These colours are used only for classifications.
 - **Type:** Space Grotesk for headings and metric values, Inter for UI text, and JetBrains Mono for IPs, hashes, record ids, timestamps, scores, labels and tabs.
-- **Geometry and motion:**
-  - 6 px corners and 1 px borders
-  - hover 120 ms, content and dialog entry 200 ms; nothing loops
-  - `prefers-reduced-motion` turns every animation and transition off
-- **Tokens** live in one place for each technology: CSS custom properties at the top of `dashboard/design_system.css`, the theme in `.streamlit/config.toml`, and the Plotly template in `dashboard/chart_theme.py`.
+- **Geometry:** 6 px corners and 1 px borders. Light and motion come from the effects layer described below.
+- **Tokens** live in one place for each technology:
+  - colours and geometry: CSS custom properties at the top of `dashboard/design_system.css`
+  - motion, glow and particles: the top of `dashboard/effects/effects.css`
+  - the Streamlit theme: `.streamlit/config.toml`
+  - the Plotly template: `dashboard/chart_theme.py`
+
+## Effects layer (v3.1, `dashboard/effects/`)
+
+The effects are kept apart from layout. `design_system.css` decides where things are and how big they are. `effects.css` and `ambient.js` only add light and motion. Every effect uses transform, opacity, box-shadow, background layers or a filter on small SVG paths. No effect changes an element's box, and a test fails if any keyframe animates a layout property.
+
+| System | Implementation |
+|---|---|
+| GlobalParticleBackground | `ambient.js`: one fixed canvas at z-index −1 with pointer-events off, mounted by a 0 px Components v2 module. It has three depth layers: about 46 far, 22 mid and 4 near particles at 1440×900, scaled by area, cut to about 0.7× on phones, and switched off by `--fx-particle-density: 0`. Glow comes from pre-rendered radial sprites, never `shadowBlur`. The DPR is capped at 1.5 and resize is debounced. Faint links join nearby mid-layer particles on desktop. A page-level singleton means reruns refresh the engine rather than create one. The loop stops on hidden tabs, and reduced motion gives one static frame. |
+| AmbientGlowLayer | Two fixed layers behind the canvas: cyan, blue and violet light spots drifting over 26 s, and a 56 px grid faded at the edges. Sidebar and top bar are slightly translucent; data surfaces stay opaque for readability. |
+| MotionTokens / glow tokens | Hover 150 ms, button 180 ms, navigation 220 ms, modal 220 ms, chart 600 ms, ambient 26 s. Glow comes in four levels: 1 ambient, 2 hover, 3 focus, 4 active. Cyan is used for interaction, blue for analytical panes, violet for model values, and red and amber for alerts. |
+| GlowCard | Panels, metric bands and alert lists carry the level 1 glow and a top-edge highlight. Only interactive cards (alert rows, expanders) light up and lift by 1 px on hover. The focused alert has level 3 and a light sweep that runs once. |
+| GlowButton | Primary buttons have a cyan-to-blue gradient, a resting glow, a level 4 hover with a single sheen, and a pressed sink. Secondary buttons are dark with a cyan hover glow. A `danger` key style exists for critical actions; the app has no destructive buttons today. |
+| AnimatedNavigationIndicator | The selected item has a cyan wash, the indicator grows in and glows, and the index number glows. Streamlit's sliding tab highlight is lit, the brand mark glows, and the collapse control lights on hover. |
+| GlowingStatusIndicator | Top-bar dots glow in their state colour. The critical dot pulses three times and stops. Severity legend dots and metric values carry a faint glow. |
+| AnimatedAlert | Entrance is a fade, a 6 px rise and a scale from 0.992. Critical and High alerts flash their border light once. The dialog frame takes the alert's severity glow. Notification items stagger in, 30 ms apart. Dimensions and grids are untouched: the measured modal geometry is identical to v3 at all five widths. |
+| ChartGlowTheme | Python side: cyan tooltip border and spikes, and dimmed unselected points. CSS side: traces reveal left to right, bars grow, lines glow softly, pies and heatmaps fade in, and bars and slices light on hover. The network graph's nodes glow blue, and the selected host has a halo trace. Flagged paths run their source-to-destination dash for six cycles. Entrances only run when Plotly draws new traces, and no rerun is added for effects. |
+| CyberLoadingIndicator | Restyles Streamlit's own spinner, progress bar (gradient with shimmer on the filled part only), skeleton, running status and `st.status` box. Progress values always come from the app. |
+| Floating elements | Section headers have a glowing accent line, and empty states show a small floating constellation. Tables and text-heavy areas get none. |
 
 ## Shell
 
@@ -97,8 +116,22 @@ Before detection, each result route shows an empty state that links to Threat Hu
   - Metric values such as "Not measured" were clipped in 5-column bands at 1024 px.
   - On phones, metric bands stacked six rows tall, and the sidebar toggle overlapped the top bar.
 
+### Effects verification
+
+- **Engine (headless Chrome, 1440×900):**
+  - one canvas and one engine after upload, detection and five route changes
+  - the mounting component takes 0 px
+  - the element hit at the centre of the Start button is still the button
+  - the loop stops on a hidden tab and restarts when the tab is visible
+  - with reduced motion emulated: 36 particles and a static frame, with the ambient drift turned off
+  - the page renders at 144 fps with the layer running
+- **Layout:** all 12 routes at 1440, 1280, 1024, 768 and 390 px show no horizontal scroll, no element past the viewport, equal button heights and no exceptions. The console is clean.
+- **Tests:** ruff clean. 139 Python tests OK, including `tests/test_effects.py`. 11 JS tests pass, including `tests/test_ambient_fx.mjs`.
+
 ## Known limits
 
+- Streamlit removes a dialog from the page the moment it closes, so alerts have an entrance animation but no exit animation. Adding one would need a delayed close and an extra rerun.
+- A Plotly chart replays its entrance when Plotly redraws it, for example after a zoom.
 - Streamlit sets the sidebar collapse behaviour and the dialog's close button. Pane ratios are fixed and stack on narrow screens.
 - Range sliders contain a zero-opacity native input that Streamlit positions at the thumb. It can extend a few pixels past the slider but causes no scroll.
 - During a rerun, Streamlit briefly keeps the previous run's elements as hidden zero-height duplicates. They are not visible.

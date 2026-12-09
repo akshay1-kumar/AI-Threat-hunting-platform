@@ -52,7 +52,7 @@ from dashboard.views.model_performance import render_model_performance_page
 from dashboard.views.security_overview import render_security_overview_page
 from dashboard.views.incident_management import render_incident_management_page
 from dashboard.views.reports import render_reports_page
-from dashboard import chart_theme  # noqa: F401  (registers the Plotly template)
+from dashboard import chart_theme  # registers the Plotly template; also used for glow colours
 from html import escape
 
 from dashboard.alerts import (
@@ -1224,7 +1224,17 @@ def render_network_graph(dataset, results):
             name="Path with flagged flows" if flagged_path else "Path, no flagged flows",
         ))
     volume = (nodes["sent"] + nodes["received"]).to_numpy(dtype=float)
+    options = nodes.sort_values(["flagged", "sent"], ascending=False)["node"].tolist()
+    if st.session_state.get("network_node") not in options:
+        st.session_state["network_node"] = options[0]
     selected = st.session_state.get("network_node")
+    halo = nodes.loc[nodes["node"] == selected]
+    if not halo.empty:
+        # Selected-node illumination: a soft ring under the inspected host.
+        figure.add_trace(go.Scatter(
+            x=halo["x"], y=halo["y"], mode="markers", hoverinfo="skip", showlegend=False, name="Selected host",
+            marker={"size": 46, "color": chart_theme.SELECTION_HALO, "line": {"width": 1, "color": chart_theme.GLOW_CYAN}},
+        ))
     figure.add_trace(go.Scatter(
         x=nodes["x"], y=nodes["y"], mode="markers", name="Host",
         customdata=np.column_stack([nodes["node"], nodes["role"], nodes["sent"], nodes["received"], nodes["flagged"], nodes["peers"]]),
@@ -1258,8 +1268,9 @@ def render_network_graph(dataset, results):
             break
     if picked and picked != st.session_state.get("_network_last_pick"):
         st.session_state["network_node"] = picked
+        st.session_state["_network_last_pick"] = picked
+        st.rerun()  # redraw so the selected-node halo follows the click
     st.session_state["_network_last_pick"] = picked
-    options = nodes.sort_values(["flagged", "sent"], ascending=False)["node"].tolist()
     if st.session_state.get("network_node") not in options:
         st.session_state["network_node"] = options[0]
     with inspector_col, pane("node"):

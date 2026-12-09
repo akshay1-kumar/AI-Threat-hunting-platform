@@ -1,6 +1,9 @@
-"""One Plotly template for every chart, matching dashboard/design_system.css (v2).
+"""One Plotly template for every chart, matching dashboard/design_system.css (v3).
 
 Axis ticks, legends and tooltips use the mono face so values read as data.
+This is the Python half of the chart glow theme: cyan-edged tooltips, cyan
+spike lines and dimmed unselected points. The CSS half (entrance, line glow,
+hover light, network flow) is in dashboard/effects/effects.css.
 
 Registered as the default template on import, so figures built anywhere in the
 dashboard pick it up. Charts are rendered with ``theme=None`` (see
@@ -19,6 +22,9 @@ TEXT_MUTED = "#74839A"
 GRID = "#14213A"
 AXIS = "#263B54"
 PANEL = "#132136"
+GLOW_CYAN = "#00D9FF"
+GLOW_BLUE = "#397BFF"
+SELECTION_HALO = "rgba(0, 217, 255, 0.22)"
 CATEGORICAL = ["#00D9FF", "#397BFF", "#9B6DFF", "#22D3A6", "#FACC15", "#FF9F43", "#FF405B", "#60A5FA"]
 
 _axis = {
@@ -30,6 +36,9 @@ _axis = {
     "tickfont": {"family": MONO, "size": 10.5, "color": TEXT_MUTED},
     "title": {"font": {"size": 11.5, "color": TEXT}, "standoff": 8},
     "automargin": True,
+    "spikecolor": "rgba(0, 217, 255, 0.55)",
+    "spikethickness": 1,
+    "spikedash": "dot",
 }
 
 TEMPLATE = go.layout.Template(
@@ -46,7 +55,7 @@ TEMPLATE = go.layout.Template(
             "font": {"family": MONO, "size": 10.5, "color": TEXT}, "bgcolor": "rgba(0,0,0,0)", "title": {"text": ""},
         },
         "hoverlabel": {
-            "bgcolor": PANEL, "bordercolor": "#2E4763",
+            "bgcolor": PANEL, "bordercolor": GLOW_CYAN,
             "font": {"family": MONO, "size": 11, "color": "#E6EDF7"},
         },
         "hovermode": "closest",
@@ -58,7 +67,7 @@ TEMPLATE = go.layout.Template(
         "bar": [go.Bar(marker={"line": {"width": 0}})],
         "histogram": [go.Histogram(marker={"line": {"width": 0}})],
         "pie": [go.Pie(marker={"line": {"color": "#070B13", "width": 2}}, textfont={"color": "#E6EDF7"})],
-        "scatter": [go.Scatter(marker={"line": {"width": 0}})],
+        "scatter": [go.Scatter(marker={"line": {"width": 0}}, unselected={"marker": {"opacity": 0.35}})],
     },
 )
 

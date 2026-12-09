@@ -56,7 +56,12 @@ PAGE_CODES = {page: f"{position:02d}" for position, page in enumerate(PAGE_LABEL
 
 
 def inject_design_system() -> None:
+    """Design system first, then the effects layer that adds light and motion to it."""
+    from dashboard.effects import effects_css, render_ambient_layer
+
     st.html(DESIGN_SYSTEM_PATH.read_text(encoding="utf-8"))
+    st.html(effects_css())
+    render_ambient_layer()
 
 
 def render_brand() -> None:

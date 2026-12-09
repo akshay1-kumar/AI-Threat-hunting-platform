@@ -1,0 +1,314 @@
+<style>
+/* ==========================================================================
+   AI Threat Hunting Platform · visual effects layer (v3.1)
+
+   Loaded after design_system.css. Layout, spacing and component structure
+   live there; this file adds light and motion and owns the motion tokens
+   that both files use. Everything here uses transform, opacity,
+   box-shadow, filter on small SVG paths, or background layers: no effect
+   changes an element's box, so nothing shifts when it runs.
+
+   Sections: motion tokens · glow tokens · ambient background · particle
+   canvas · glow cards · glow buttons · navigation · inputs and tabs ·
+   status indicators · section headers and empty states · alerts · charts ·
+   loading · reduced motion.
+
+   Note: no angle brackets anywhere in this file, comments included; the
+   stylesheet is injected with st.html, which would parse them as markup.
+   ========================================================================== */
+:root {
+  /* ---- Motion tokens ---- */
+  --t-fast: 150ms;          /* hover */
+  --t-button: 180ms;        /* button state changes */
+  --t-nav: 220ms;           /* navigation indicator, tabs */
+  --t-base: 220ms;          /* modal and content entrance */
+  --t-chart: 600ms;         /* chart entrance */
+  --t-ambient: 26s;         /* background light drift */
+  --ease: cubic-bezier(.2, .7, .2, 1);          /* out: entrances, hovers */
+  --ease-in-out: cubic-bezier(.45, 0, .25, 1);  /* ambient drift */
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+
+  /* ---- Glow tokens: four intensities per accent ----
+     1 ambient (resting surfaces) · 2 interactive (hover) · 3 focused · 4 active */
+  --glow-cyan-1: 0 0 0 1px rgba(0, 217, 255, .03), 0 12px 32px -20px rgba(0, 217, 255, .22);
+  --glow-cyan-2: 0 0 0 1px rgba(0, 217, 255, .20), 0 0 16px -4px rgba(0, 217, 255, .30);
+  --glow-cyan-3: 0 0 0 1px rgba(0, 217, 255, .42), 0 0 22px -4px rgba(0, 217, 255, .42);
+  --glow-cyan-4: 0 0 0 1px rgba(0, 217, 255, .65), 0 0 28px -2px rgba(0, 217, 255, .55);
+  --glow-blue-1: 0 0 0 1px rgba(57, 123, 255, .04), 0 12px 32px -20px rgba(57, 123, 255, .26);
+  --glow-blue-2: 0 0 0 1px rgba(57, 123, 255, .26), 0 0 16px -4px rgba(57, 123, 255, .34);
+  --glow-blue-3: 0 0 0 1px rgba(57, 123, 255, .48), 0 0 22px -4px rgba(57, 123, 255, .45);
+  --glow-violet-1: 0 0 0 1px rgba(155, 109, 255, .05), 0 12px 32px -20px rgba(155, 109, 255, .26);
+  --glow-violet-2: 0 0 0 1px rgba(155, 109, 255, .28), 0 0 16px -4px rgba(155, 109, 255, .34);
+  --glow-critical: 0 0 0 1px rgba(255, 64, 91, .45), 0 0 26px -4px rgba(255, 64, 91, .45);
+  --glow-high: 0 0 0 1px rgba(255, 159, 67, .40), 0 0 22px -4px rgba(255, 159, 67, .38);
+  --glow-text-cyan: 0 0 10px rgba(0, 217, 255, .45);
+
+  /* ---- Particle engine tokens (read by dashboard/effects/ambient.js) ---- */
+  --fx-particle-cyan: 0, 217, 255;
+  --fx-particle-blue: 57, 123, 255;
+  --fx-particle-violet: 155, 109, 255;
+  --fx-particle-density: 1;   /* 0 turns the particle layer off */
+  --fx-link-distance: 120;    /* px between linked mid-layer particles; 0 = no links */
+  --fx-link-alpha: .07;
+}
+
+/* ---------- Ambient background (AmbientGlowLayer) ----------
+   Painted on the root and body so the particle canvas (z-index -1) sits
+   between the light layer and the app. Two fixed pseudo-layers: soft light
+   spots that drift slowly, and a faint technical grid faded at the edges. */
+html, body { background: var(--bg); }
+.stApp { background: transparent !important; }
+body::before, body::after { content: ""; position: fixed; pointer-events: none; z-index: -2; }
+body::before {
+  inset: -20%;
+  background:
+    radial-gradient(38% 32% at 18% 12%, rgba(0, 217, 255, .075), transparent 70%),
+    radial-gradient(42% 36% at 86% 78%, rgba(57, 123, 255, .085), transparent 72%),
+    radial-gradient(30% 26% at 70% 18%, rgba(155, 109, 255, .045), transparent 70%),
+    radial-gradient(60% 50% at 40% 110%, rgba(0, 217, 255, .04), transparent 70%);
+  animation: fx-drift var(--t-ambient) var(--ease-in-out) infinite alternate;
+  will-change: transform;
+}
+body::after {
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(38, 59, 84, .16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(38, 59, 84, .16) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 55% 40%, #000 15%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 55% 40%, #000 15%, transparent 80%);
+  opacity: .55;
+}
+@keyframes fx-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2.5%, -2%, 0) scale(1.04); }
+  100% { transform: translate3d(-2%, 2.5%, 0) scale(1.02); }
+}
+/* Translucent chrome so the atmosphere reads through; data surfaces stay opaque. */
+[data-testid="stSidebar"] { background: rgba(12, 20, 34, .86) !important; }
+[data-testid="stHeader"] { background: transparent !important; }
+
+/* ---------- Particle canvas (GlobalParticleBackground) ---------- */
+#ath-fx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
+/* The component that mounts the canvas takes no space in the layout. */
+.st-key-ath-ambient-fx { position: absolute !important; width: 0 !important; height: 0 !important; overflow: hidden; margin: 0 !important; }
+[data-testid="stElementContainer"]:has(> .st-key-ath-ambient-fx),
+[data-testid="stElementContainer"].st-key-ath-ambient-fx { position: absolute !important; height: 0 !important; overflow: hidden; }
+
+/* ---------- Glow cards (GlowCard) ----------
+   Resting panels get the ambient glow and a hairline highlight on the top
+   edge. Only interactive cards react to hover. */
+[class*="st-key-pane"], [class*="st-key-panel"], .ax-list, .ax-card,
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] > [data-testid="stMetric"]) {
+  box-shadow: var(--glow-cyan-1);
+  background-image: linear-gradient(90deg, transparent, rgba(0, 217, 255, .10) 50%, transparent) !important;
+  background-size: 100% 1px !important;
+  background-repeat: no-repeat !important;
+  background-position: top !important;
+}
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] > [data-testid="stMetric"]) {
+  transition: box-shadow var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+/* Analytical panes (network inspector, model panes) take the blue accent. */
+.st-key-pane-node, .st-key-pane-record { box-shadow: var(--glow-blue-1); }
+/* Interactive cards: alert rows and expanders. Lift is a transform, so layout never moves. */
+[class*="st-key-alertrow"], [data-testid="stExpander"] details {
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+[class*="st-key-alertrow"]:hover { border-color: rgba(0, 217, 255, .45) !important; box-shadow: var(--glow-cyan-2); transform: translateY(-1px); }
+[class*="st-key-alertrow-focus"] { box-shadow: var(--glow-cyan-3); position: relative; }
+/* Selected card: a light sweep runs once along the top edge. */
+[class*="st-key-alertrow-focus"]::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  background-size: 40% 100%; background-repeat: no-repeat;
+  animation: fx-sweep 1.4s var(--ease) 1 both;
+}
+@keyframes fx-sweep { from { background-position: -40% 0; opacity: 1; } to { background-position: 140% 0; opacity: .0; } }
+[data-testid="stExpander"] details:hover { border-color: rgba(0, 217, 255, .32) !important; box-shadow: var(--glow-cyan-2); }
+
+/* ---------- Glow buttons (GlowButton) ---------- */
+.stButton > button, [data-testid="stDownloadButton"] button, [data-testid="stFormSubmitButton"] button {
+  position: relative; overflow: hidden;
+  transition: border-color var(--t-button) var(--ease), background-color var(--t-button) var(--ease),
+              color var(--t-button) var(--ease), box-shadow var(--t-button) var(--ease), filter var(--t-button) var(--ease), transform 90ms var(--ease);
+}
+/* Secondary: dark, thin border, cyan illumination on hover. */
+[data-testid="stBaseButton-secondary"] { background: rgba(19, 33, 54, .72) !important; }
+[data-testid="stBaseButton-secondary"]:hover, [data-testid="stBaseButton-tertiary"]:hover { box-shadow: var(--glow-cyan-2); }
+/* Primary: cyan to electric blue, resting glow, brighter on hover, pressed sinks. */
+[data-testid="stBaseButton-primary"] {
+  background: linear-gradient(135deg, #00D9FF 0%, #1FB4FF 55%, #397BFF 100%) !important;
+  border-color: rgba(0, 217, 255, .85) !important;
+  box-shadow: 0 0 0 1px rgba(0, 217, 255, .25), 0 6px 18px -8px rgba(0, 217, 255, .65);
+}
+[data-testid="stBaseButton-primary"]:hover { filter: brightness(1.08) saturate(1.05); box-shadow: var(--glow-cyan-4); }
+/* Highlight passes over a primary button once per hover, never on a loop. */
+[data-testid="stBaseButton-primary"]::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .38), transparent);
+  transform: translateX(0) skewX(-18deg); opacity: 0;
+}
+[data-testid="stBaseButton-primary"]:hover::after { animation: fx-sheen 700ms var(--ease) 1; }
+@keyframes fx-sheen { 0% { opacity: 0; transform: translateX(0) skewX(-18deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateX(420%) skewX(-18deg); } }
+.stButton > button:active, [data-testid="stDownloadButton"] button:active { transform: translateY(1px); filter: brightness(.95); }
+.stButton > button:disabled { box-shadow: none !important; filter: none !important; }
+.stButton > button:disabled::after { display: none; }
+/* Critical actions (keys containing "danger") use the severity colour, never the primary look. */
+[class*="st-key-danger"] .stButton > button { background: rgba(255, 64, 91, .08) !important; border-color: rgba(255, 64, 91, .55) !important; color: #FF8A9B !important; }
+[class*="st-key-danger"] .stButton > button:hover { box-shadow: var(--glow-critical); }
+
+/* ---------- Navigation (AnimatedNavigationIndicator) ---------- */
+[data-testid="stSidebar"] .st-key-app_page [data-testid="stRadioOption"] { transition: background-color var(--t-nav) var(--ease), box-shadow var(--t-nav) var(--ease); }
+[data-testid="stSidebar"] .st-key-app_page [data-testid="stRadioOption"]:hover { box-shadow: inset 0 0 0 1px rgba(0, 217, 255, .10); }
+[data-testid="stSidebar"] .st-key-app_page [data-testid="stRadioOption"][data-selected="true"] {
+  background: linear-gradient(90deg, rgba(0, 217, 255, .14), rgba(0, 217, 255, .03) 70%, transparent) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 217, 255, .14);
+}
+[data-testid="stSidebar"] .st-key-app_page [data-testid="stRadioOption"][data-selected="true"]::after {
+  box-shadow: 0 0 10px 1px rgba(0, 217, 255, .7); transform-origin: center;
+  animation: fx-indicator var(--t-nav) var(--ease) both;
+}
+@keyframes fx-indicator { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+[data-testid="stSidebar"] .st-key-app_page [data-testid="stRadioOption"][data-selected="true"] > div::before { text-shadow: var(--glow-text-cyan); }
+.ath-brand-mark { box-shadow: var(--glow-cyan-2); }
+.ath-brand-mark .ring { box-shadow: 0 0 8px rgba(0, 217, 255, .55), inset 0 0 6px rgba(0, 217, 255, .35); }
+.ath-brand-mark .core { box-shadow: 0 0 6px 1px rgba(0, 217, 255, .9); }
+[data-testid="stSidebarCollapseButton"] button, [data-testid="stExpandSidebarButton"] { transition: color var(--t-fast) var(--ease), filter var(--t-fast) var(--ease); }
+[data-testid="stSidebarCollapseButton"] button:hover, [data-testid="stExpandSidebarButton"]:hover { color: var(--cyan) !important; filter: drop-shadow(0 0 6px rgba(0, 217, 255, .6)); }
+.ath-topbar { box-shadow: var(--glow-cyan-1); background-color: rgba(12, 20, 34, .88); }
+.ath-crumbs strong { text-shadow: 0 0 12px rgba(0, 217, 255, .35); }
+.ath-page-header .eyebrow b { text-shadow: var(--glow-text-cyan); }
+
+/* ---------- Inputs and tabs ---------- */
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"], [data-testid="stFileUploaderDropzone"] {
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+[data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within, [data-baseweb="textarea"]:focus-within {
+  border-color: var(--cyan) !important; box-shadow: var(--glow-cyan-3);
+}
+[data-testid="stFileUploaderDropzone"]:hover { box-shadow: var(--glow-cyan-2); background-color: rgba(0, 217, 255, .03); }
+/* Streamlit already slides the tab highlight between tabs; light it. */
+[data-baseweb="tab-highlight"] { background: var(--cyan) !important; box-shadow: 0 0 10px rgba(0, 217, 255, .8); transition: left var(--t-nav) var(--ease), width var(--t-nav) var(--ease) !important; }
+[data-testid="stTab"][aria-selected="true"] p { text-shadow: var(--glow-text-cyan); }
+[data-testid="stSlider"] [role="slider"] { box-shadow: 0 0 0 3px rgba(0, 217, 255, .18), 0 0 12px rgba(0, 217, 255, .55); }
+[data-testid="stCheckbox"] input:checked + div, [data-baseweb="checkbox"] input:checked ~ span { box-shadow: 0 0 8px rgba(0, 217, 255, .45); }
+
+/* ---------- Status indicators (GlowingStatusIndicator) ---------- */
+.ath-dot.ok { box-shadow: 0 0 6px rgba(34, 211, 166, .8); }
+.ath-dot.active { box-shadow: 0 0 6px rgba(0, 217, 255, .9); }
+.ath-dot.warn { box-shadow: 0 0 6px rgba(250, 204, 21, .7); }
+.ath-dot.crit { box-shadow: 0 0 7px rgba(255, 64, 91, .9); animation: fx-beacon 2.4s var(--ease-in-out) 3; }
+@keyframes fx-beacon { 50% { box-shadow: 0 0 0 4px rgba(255, 64, 91, .12), 0 0 10px rgba(255, 64, 91, .9); } }
+.ath-sevlegend .l i { box-shadow: 0 0 6px currentColor; }
+.ax-badge::before { box-shadow: 0 0 6px currentColor; }
+[data-testid="stMetricValue"] { text-shadow: 0 0 18px rgba(0, 217, 255, .16); }
+.ax-v.score, .ath-kv .v.score { text-shadow: 0 0 10px rgba(155, 109, 255, .35); }
+
+/* ---------- Section headers and empty states (floating cyber elements) ---------- */
+[data-testid="stHeading"]:has(h3) { position: relative; }
+[data-testid="stHeading"]:has(h3)::before {
+  content: ""; position: absolute; left: 0; top: -1px; width: 56px; height: 1px;
+  background: linear-gradient(90deg, var(--cyan), transparent); box-shadow: 0 0 8px rgba(0, 217, 255, .6);
+}
+.ath-empty { position: relative; overflow: hidden; }
+.ath-empty::after {
+  content: ""; position: absolute; right: 14px; top: 50%; width: 120px; height: 64px; margin-top: -32px; pointer-events: none; opacity: .7;
+  background:
+    radial-gradient(circle at 12% 70%, rgba(0, 217, 255, .9) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 46% 26%, rgba(57, 123, 255, .9) 0 2px, transparent 3px),
+    radial-gradient(circle at 82% 62%, rgba(155, 109, 255, .8) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 46% 26%, rgba(57, 123, 255, .18) 0 9px, transparent 14px),
+    linear-gradient(28deg, transparent 47%, rgba(0, 217, 255, .22) 48%, rgba(0, 217, 255, .22) 49%, transparent 50%);
+  animation: fx-float 9s var(--ease-in-out) infinite alternate;
+}
+@keyframes fx-float { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
+
+/* ---------- Alerts (AnimatedAlert) ----------
+   Entrances use opacity and transform only; severity light is box-shadow.
+   No dimension, padding or position changes, so the grid never shifts. */
+.ax-card { animation: fx-alert-in var(--t-base) var(--ease) both; }
+.ax-card.critical { animation: fx-alert-in var(--t-base) var(--ease) both, fx-flash-critical 1.1s var(--ease) 1 both; }
+.ax-card.high { animation: fx-alert-in var(--t-base) var(--ease) both, fx-flash-high 1.1s var(--ease) 1 both; }
+@keyframes fx-alert-in { from { opacity: 0; transform: translateY(6px) scale(.992); } to { opacity: 1; transform: none; } }
+@keyframes fx-flash-critical { 0%, 100% { box-shadow: var(--glow-cyan-1); } 30% { box-shadow: var(--glow-critical); } }
+@keyframes fx-flash-high { 0%, 100% { box-shadow: var(--glow-cyan-1); } 30% { box-shadow: var(--glow-high); } }
+.st-key-soc-alert-popup-panel .ax-card { box-shadow: none; }
+.ax-icon.critical { box-shadow: 0 0 12px -2px rgba(255, 64, 91, .7); }
+.ax-icon.high { box-shadow: 0 0 12px -3px rgba(255, 159, 67, .6); }
+/* Dialog: the modal's own frame carries the severity light of its alert. */
+[data-testid="stDialog"] [role="dialog"] { animation: fx-alert-in var(--t-base) var(--ease) both; box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .8), var(--glow-cyan-2); }
+[data-testid="stDialog"] [role="dialog"]:has(.ax-card.critical) { box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .8), var(--glow-critical); }
+[data-testid="stDialog"] [role="dialog"]:has(.ax-card.high) { box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .8), var(--glow-high); }
+/* Notification lists: items arrive in a short stagger. */
+.ax-list > .ax-item { animation: fx-item-in 260ms var(--ease) both; transition: background-color var(--t-fast) var(--ease); }
+.ax-list > .ax-item:nth-child(2) { animation-delay: 30ms; }
+.ax-list > .ax-item:nth-child(3) { animation-delay: 60ms; }
+.ax-list > .ax-item:nth-child(4) { animation-delay: 90ms; }
+.ax-list > .ax-item:nth-child(n+5) { animation-delay: 120ms; }
+.ax-list > .ax-item:hover { background-color: rgba(0, 217, 255, .035); }
+@keyframes fx-item-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Charts (ChartGlowTheme, CSS half; colours are in chart_theme.py) ----------
+   Entrances run when Plotly creates the trace layer, i.e. on first render or
+   when the data changes; nothing loops and no rerun is triggered. */
+[data-testid="stPlotlyChart"] .scatterlayer, [data-testid="stPlotlyChart"] .barlayer { animation: fx-reveal var(--t-chart) var(--ease) both; }
+@keyframes fx-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+[data-testid="stPlotlyChart"] .barlayer .point path { transform-box: fill-box; transform-origin: 50% 100%; animation: fx-grow var(--t-chart) var(--ease) both; }
+[data-testid="stPlotlyChart"] .barlayer { animation: none; }
+@keyframes fx-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+[data-testid="stPlotlyChart"] .barlayer .point path { transition: filter var(--t-fast) var(--ease); }
+[data-testid="stPlotlyChart"] .barlayer .point:hover path { filter: brightness(1.25) drop-shadow(0 0 5px rgba(0, 217, 255, .55)); }
+[data-testid="stPlotlyChart"] .scatterlayer path.js-line { filter: drop-shadow(0 0 3px rgba(0, 217, 255, .32)); }
+[data-testid="stPlotlyChart"] .pielayer .slice { animation: fx-fade var(--t-chart) var(--ease) both; transition: filter var(--t-fast) var(--ease); }
+[data-testid="stPlotlyChart"] .pielayer .slice:hover { filter: brightness(1.2) drop-shadow(0 0 6px rgba(0, 217, 255, .45)); }
+[data-testid="stPlotlyChart"] .heatmaplayer, [data-testid="stPlotlyChart"] .geolayer { animation: fx-fade var(--t-chart) var(--ease) both; }
+@keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Network graph: blue node glow; paths with flagged flows show their direction
+   (source to destination is the drawing order of each segment) for a few cycles. */
+.st-key-network_graph .scatterlayer .trace:last-child .point { filter: drop-shadow(0 0 4px rgba(57, 123, 255, .65)); }
+.st-key-network_graph .scatterlayer path.js-line { filter: none; }
+.st-key-network_graph .scatterlayer path.js-line[style*="255, 64, 91"] {
+  stroke-dasharray: 5 7; animation: fx-flow 1.6s linear 6; filter: drop-shadow(0 0 3px rgba(255, 64, 91, .45));
+}
+@keyframes fx-flow { to { stroke-dashoffset: -24; } }
+
+/* ---------- Loading (CyberLoadingIndicator) ----------
+   Only styles Streamlit's real indicators; progress values come from the app. */
+[data-testid="stSpinner"] i, [data-testid="stSpinner"] svg { color: var(--cyan) !important; border-top-color: var(--cyan) !important; filter: drop-shadow(0 0 6px rgba(0, 217, 255, .7)); }
+[data-testid="stSpinner"] { color: var(--text-2); }
+[data-testid="stProgress"] [role="progressbar"] > div { background: rgba(32, 51, 75, .7) !important; border-radius: 999px; overflow: hidden; }
+[data-testid="stProgress"] [role="progressbar"] > div > div > div {
+  background: linear-gradient(90deg, #397BFF, #00D9FF) !important; box-shadow: 0 0 10px rgba(0, 217, 255, .65);
+  position: relative; overflow: hidden; transition: width 300ms var(--ease) !important;
+}
+/* Shimmer on the filled part only: it signals activity, not extra progress. */
+[data-testid="stProgress"] [role="progressbar"] > div > div > div::after {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent);
+  background-size: 50% 100%; background-repeat: no-repeat; animation: fx-shimmer 1.4s linear infinite;
+}
+@keyframes fx-shimmer { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+[data-testid="stSkeleton"] {
+  background: linear-gradient(90deg, rgba(17, 27, 42, .9) 25%, rgba(0, 217, 255, .07) 50%, rgba(17, 27, 42, .9) 75%) !important;
+  background-size: 200% 100% !important; animation: fx-skeleton 1.6s linear infinite; border: 1px solid var(--rule); border-radius: var(--r-2);
+}
+@keyframes fx-skeleton { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+[data-testid="stStatusWidget"] { filter: drop-shadow(0 0 6px rgba(0, 217, 255, .45)); }
+[data-testid="stExpander"] details:has([data-testid="stExpanderIconSpinner"]) { border-color: rgba(0, 217, 255, .45) !important; box-shadow: var(--glow-cyan-2); }
+[data-testid="stExpander"] details:has([data-testid="stExpanderIconCheck"]) { border-color: rgba(34, 211, 166, .35) !important; }
+
+/* ---------- Mobile: fewer layers, lighter light ---------- */
+@media (max-width: 640px) {
+  :root { --fx-link-distance: 0; }
+  body::after { opacity: .35; background-size: 44px 44px; }
+  [class*="st-key-alertrow"]:hover { transform: none; }
+}
+
+/* ---------- Reduced motion ----------
+   design_system.css already disables every animation and transition. The
+   drifting light stops and the engine draws a single, dimmer static frame. */
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none !important; }
+  #ath-fx-canvas { opacity: .6; }
+}
+</style>

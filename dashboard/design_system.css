@@ -4,8 +4,9 @@
 
    A cyber-defence operations console: deep navy canvas, framed panels with
    1 px borders, cyan / electric-blue for interaction, severity colours only
-   for classifications. Dense but readable; no glow, no decorative gradients,
-   nothing loops. Tokens mirror .streamlit/config.toml and chart_theme.py.
+   for classifications. Dense but readable. Tokens mirror
+   .streamlit/config.toml and chart_theme.py. Light, glow and motion (with
+   the motion tokens) live in dashboard/effects/effects.css.
 
    Sections: tokens · canvas · type · shell · navigation · panels · metrics ·
    controls · ALERT SYSTEM (.ax-*) · data components · motion · responsive.
@@ -45,9 +46,6 @@
   --font-ui: Inter, ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", Inter, ui-sans-serif, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
-  --ease: cubic-bezier(.2, .7, .2, 1);
-  --t-fast: 120ms;
-  --t-base: 200ms;
 }
 
 /* ---------- Canvas ---------- */
