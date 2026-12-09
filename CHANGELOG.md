@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-09 · Design overhaul v2 ("Graphite" analyst workstation)
+
+### Added
+- Threat Hunting · Events: a three-pane triage workspace with a filter rail, an alert queue and an inspector. The inspector shows the focused alert's model evidence (score, rank in file, reference percentile and signal strength) and its record fields. It also lists related events found by exact match on the file's fields (same source, destination or pair), with the other flagged records from the same source. Keyboard: J and K move through the queue, I opens the focused alert, and Ctrl+Enter starts detection.
+- Threat Hunting · Network: an interactive host communication graph, built only when the file has both IP columns. The layout is a deterministic force-directed layout in numpy, with no new dependency. Node size shows flow count and colour shows flagged flows. Clicking a node, or choosing one from the list, opens a host inspector with flows sent and received and a connections table.
+- Threat Hunting · Model: a normal-versus-suspicious score histogram with the alert cutoff marked, and run facts. Also a feature-deviation chart (standardised mean shift of flagged records from the reference, labelled descriptive rather than model attribution), a signal-strength chart, and a held-out confusion matrix when a labelled evaluation exists.
+- Overview: an asymmetric layout with:
+  - a headline statement and a ticker band
+  - a suspicious-activity trend, detection confidence and ATT&CK technique evidence
+  - critical findings, severity composition, dataset health and model state
+  - recent investigations taken from the incident store
+- Investigations: a case-file layout, with evidence and guidance on the left and the record's identity fields and all fields on the right.
+- IBM Plex Sans (SIL OFL) for headings, bundled in `dashboard/static/fonts/`.
+
+### Changed
+- New visual system (`dashboard/design_system.css`, `.streamlit/config.toml`, `dashboard/chart_theme.py`):
+  - graphite surfaces ruled by hairlines, square 2–4 px geometry
+  - metric rows rendered as one ruled ticker band instead of separate cards
+  - charts on the canvas rather than in cards
+  - mono capitals for panel labels, tabs and technical metadata
+  - an indexed, grouped sidebar (Monitor / Detect / Respond / Intelligence / Analyse)
+  - a command-strip top bar
+- Palette: cyan #22D3EE, cobalt #4C6FD6, violet #8B7CF6. Severity colours: Critical #EF4D5A, High #F08A3E, Medium #E8B33E, Low #3BB58A. These are used in Python, the CSS and the React event board, and the consistency test was updated to match.
+- Threat Hunting set-up: the dataset profile, features and reference are on the left; a run-configuration pane holds the analysis mode, sample cap, model and the Start button.
+- Severity donuts replaced by an exact stacked composition bar. The highest-risk table became a findings list, and the investigation queue table moved to Data & export.
+- The React event board uses the new palette and square corners; `dist/` was rebuilt.
+
 ## 2026-12-09 · UI/UX redesign (enterprise SOC design system)
 
 ### Added

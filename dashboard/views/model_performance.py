@@ -15,8 +15,8 @@ from src.run_registry import dashboard_settings, list_runs, load_run_config
 
 
 SIGNAL_COLORS = {
-    "Very strong": "#9B6DFF", "Strong": "#FF9F43", "Moderate": "#FACC15",
-    "Weak": "#60A5FA", "Not available": "#475569",
+    "Very strong": "#8B7CF6", "Strong": "#F08A3E", "Moderate": "#E8B33E",
+    "Weak": "#6B8FD8", "Not available": "#4A5160",
 }
 
 
@@ -153,7 +153,7 @@ def _agreement(context: dict) -> None:
             "records": [result["both_flagged"], result["only_isolation_forest"], result["only_autoencoder"]],
         }),
         x="group", y="records", color="group",
-        color_discrete_sequence=["#9B6DFF", "#00D9FF", "#FF9F43"],
+        color_discrete_sequence=["#8B7CF6", "#22D3EE", "#F08A3E"],
         labels={"group": "Flagged by", "records": "Records"},
     )
     figure.update_layout(showlegend=False)

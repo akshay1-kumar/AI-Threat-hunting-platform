@@ -1,4 +1,6 @@
-"""One Plotly template for every chart, matching dashboard/design_system.css.
+"""One Plotly template for every chart, matching dashboard/design_system.css (v2).
+
+Axis ticks, legends and tooltips use the mono face so values read as data.
 
 Registered as the default template on import, so figures built anywhere in the
 dashboard pick it up. Charts are rendered with ``theme=None`` (see
@@ -12,11 +14,12 @@ import plotly.io as pio
 
 FONT = "Inter, ui-sans-serif, system-ui, sans-serif"
 MONO = "JetBrains Mono, ui-monospace, Consolas, monospace"
-TEXT = "#A7B3C6"
-TEXT_MUTED = "#74839A"
-GRID = "#1A2536"
-AXIS = "#253247"
-CATEGORICAL = ["#00D9FF", "#397BFF", "#9B6DFF", "#22D3A6", "#FACC15", "#FF9F43", "#FF405B", "#60A5FA"]
+TEXT = "#A0A6B1"
+TEXT_MUTED = "#6E7582"
+GRID = "#15181E"
+AXIS = "#262B34"
+PANEL = "#14171D"
+CATEGORICAL = ["#22D3EE", "#4C6FD6", "#8B7CF6", "#3BB58A", "#E8B33E", "#F08A3E", "#EF4D5A", "#6B8FD8"]
 
 _axis = {
     "gridcolor": GRID,
@@ -24,8 +27,8 @@ _axis = {
     "zeroline": False,
     "showline": True,
     "ticks": "",
-    "tickfont": {"size": 11, "color": TEXT_MUTED},
-    "title": {"font": {"size": 12, "color": TEXT}, "standoff": 8},
+    "tickfont": {"family": MONO, "size": 10.5, "color": TEXT_MUTED},
+    "title": {"font": {"size": 11.5, "color": TEXT}, "standoff": 8},
     "automargin": True,
 }
 
@@ -40,21 +43,21 @@ TEMPLATE = go.layout.Template(
         "yaxis": _axis,
         "legend": {
             "orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0,
-            "font": {"size": 11, "color": TEXT}, "bgcolor": "rgba(0,0,0,0)", "title": {"text": ""},
+            "font": {"family": MONO, "size": 10.5, "color": TEXT}, "bgcolor": "rgba(0,0,0,0)", "title": {"text": ""},
         },
         "hoverlabel": {
-            "bgcolor": "#111827", "bordercolor": "#253247",
-            "font": {"family": FONT, "size": 12, "color": "#E6EDF7"},
+            "bgcolor": PANEL, "bordercolor": "#343A45",
+            "font": {"family": MONO, "size": 11, "color": "#E7E9EE"},
         },
         "hovermode": "closest",
-        "bargap": 0.28,
-        "coloraxis": {"colorbar": {"outlinewidth": 0, "tickfont": {"size": 11, "color": TEXT_MUTED}}},
+        "bargap": 0.32,
+        "coloraxis": {"colorbar": {"outlinewidth": 0, "tickfont": {"family": MONO, "size": 10.5, "color": TEXT_MUTED}}},
         "geo": {"bgcolor": "rgba(0,0,0,0)"},
     },
     data={
         "bar": [go.Bar(marker={"line": {"width": 0}})],
         "histogram": [go.Histogram(marker={"line": {"width": 0}})],
-        "pie": [go.Pie(marker={"line": {"color": "#080B12", "width": 2}}, textfont={"color": "#E6EDF7"})],
+        "pie": [go.Pie(marker={"line": {"color": "#08090C", "width": 2}}, textfont={"color": "#E7E9EE"})],
         "scatter": [go.Scatter(marker={"line": {"width": 0}})],
     },
 )

@@ -9210,15 +9210,15 @@ function oe({ values: e }) {
 						children: [
 							/* @__PURE__ */ (0, S.jsx)("stop", {
 								offset: "0%",
-								stopColor: "#00d9ff"
+								stopColor: "#22D3EE"
 							}),
 							/* @__PURE__ */ (0, S.jsx)("stop", {
 								offset: "62%",
-								stopColor: "#397bff"
+								stopColor: "#4C6FD6"
 							}),
 							/* @__PURE__ */ (0, S.jsx)("stop", {
 								offset: "100%",
-								stopColor: "#9b6dff"
+								stopColor: "#8B7CF6"
 							})
 						]
 					}), /* @__PURE__ */ (0, S.jsxs)("linearGradient", {
@@ -9229,11 +9229,11 @@ function oe({ values: e }) {
 						y2: "1",
 						children: [/* @__PURE__ */ (0, S.jsx)("stop", {
 							offset: "0%",
-							stopColor: "#00d9ff",
+							stopColor: "#22D3EE",
 							stopOpacity: ".19"
 						}), /* @__PURE__ */ (0, S.jsx)("stop", {
 							offset: "100%",
-							stopColor: "#00d9ff",
+							stopColor: "#22D3EE",
 							stopOpacity: "0"
 						})]
 					})] }),
@@ -9307,10 +9307,10 @@ function ce({ data: e, onSelect: t, selectedId: n }) {
 		.5,
 		1
 	], f = {
-		Critical: "#ff405b",
-		High: "#ff9f43",
-		Medium: "#facc15",
-		Low: "#22d3a6"
+		Critical: "#EF4D5A",
+		High: "#F08A3E",
+		Medium: "#E8B33E",
+		Low: "#3BB58A"
 	};
 	return /* @__PURE__ */ (0, S.jsxs)("div", {
 		className: "scr-scatter-wrap",

@@ -53,7 +53,7 @@ def _service() -> ThreatIntelService:
 
 
 INTEL_VERDICT_COLORS = {
-    "malicious": "#FF405B", "suspicious": "#FF9F43", "not_flagged": "#22D3A6", "unknown": "#475569",
+    "malicious": "#EF4D5A", "suspicious": "#F08A3E", "not_flagged": "#3BB58A", "unknown": "#4A5160",
 }
 
 

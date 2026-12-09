@@ -21,21 +21,21 @@ from src.timestamps import infer_dayfirst, parse_timestamps
 # Severity palette shared by every chart, badge and the React control room
 # (dashboard/design_system.css, dashboard/components/soc_control_room/src/styles.css).
 SEVERITY_COLORS = {
-    "Low": "#22D3A6",
-    "Medium": "#FACC15",
-    "High": "#FF9F43",
-    "Critical": "#FF405B",
-    "Normal": "#475569",
-    "Informational": "#60A5FA",
+    "Low": "#3BB58A",
+    "Medium": "#E8B33E",
+    "High": "#F08A3E",
+    "Critical": "#EF4D5A",
+    "Normal": "#4A5160",
+    "Informational": "#6B8FD8",
 }
 
 SEVERITY_OUTLINES = {
-    "Low": "#14B892",
-    "Medium": "#EAB308",
-    "High": "#F2871F",
-    "Critical": "#E8283F",
-    "Normal": "#334155",
-    "Informational": "#3B82F6",
+    "Low": "#2E9C75",
+    "Medium": "#C99A2E",
+    "High": "#D9762E",
+    "Critical": "#D63B48",
+    "Normal": "#3A404C",
+    "Informational": "#5677C4",
 }
 
 SEVERITY_ORDER = ["Critical", "High", "Medium", "Low", "Normal"]
@@ -430,7 +430,7 @@ def make_global_threat_map(map_data: dict) -> go.Figure:
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
             font={"color": "#D7E4F5", "family": "Inter, Segoe UI, sans-serif", "size": 12},
-            hoverlabel={"bgcolor": "#111827", "bordercolor": "#253247", "font": {"color": "#E6EDF7"}},
+            hoverlabel={"bgcolor": "#14171D", "bordercolor": "#262B34", "font": {"color": "#E7E9EE"}},
         )
         return fig
 
@@ -539,7 +539,7 @@ def make_global_threat_map(map_data: dict) -> go.Figure:
         plot_bgcolor="rgba(0,0,0,0)",
         font={"color": "#D7E4F5", "family": "Inter, Segoe UI, sans-serif", "size": 12},
         legend={"orientation": "h", "yanchor": "bottom", "y": 0.01, "x": 0.02},
-        hoverlabel={"bgcolor": "#111827", "bordercolor": "#253247", "font": {"color": "#E6EDF7"}},
+        hoverlabel={"bgcolor": "#14171D", "bordercolor": "#262B34", "font": {"color": "#E7E9EE"}},
         clickmode="event+select",
         transition={"duration": 350},
     )

@@ -14,7 +14,7 @@ from src.mitre.attack_mapper import MappingReport, build_timeline, map_detection
 from src.mitre.technique_database import ATTRIBUTION, MitreKnowledgeBase, load_knowledge_base
 
 
-CONFIDENCE_COLORS = {"high": "#FF405B", "medium": "#FF9F43", "low": "#FACC15"}
+CONFIDENCE_COLORS = {"high": "#EF4D5A", "medium": "#F08A3E", "low": "#E8B33E"}
 DESCRIPTION_PREVIEW = 900
 
 
@@ -95,7 +95,7 @@ def _matrix_html(kb: MitreKnowledgeBase, summary: pd.DataFrame, show_all: bool) 
         ".am-cell b{color:#C7D8EF;font-weight:600}"
         ".am-hit{color:#EAF4FF;border-width:2px;background:rgba(255,49,88,.10);"
         "box-shadow:0 0 12px rgba(255,49,88,.18)}"
-        ".am-hit span{display:block;margin-top:3px;font-size:.7rem;color:#FACC15}"
+        ".am-hit span{display:block;margin-top:3px;font-size:.7rem;color:#E8B33E}"
         "</style>"
         f"<div class='am-grid' role='table' aria-label='MITRE ATT&CK matrix'>{''.join(columns)}</div>"
     )

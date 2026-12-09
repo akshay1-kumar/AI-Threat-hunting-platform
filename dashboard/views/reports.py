@@ -84,7 +84,7 @@ def render_reports_page(_context=None) -> None:
         st.markdown("#### Incidents by status")
         counts = frame["status"].value_counts().reindex(STATUSES, fill_value=0)
         chart_view(_layout(px.bar(x=counts.index, y=counts.values, labels={"x": "Status", "y": "Incidents"},
-                                       color_discrete_sequence=["#00D9FF"])),
+                                       color_discrete_sequence=["#22D3EE"])),
                         width="stretch", key="reports_status")
 
     techniques = frame["techniques"].str.split(", ").explode().replace("", pd.NA).dropna()
@@ -95,7 +95,7 @@ def render_reports_page(_context=None) -> None:
         counts = techniques.value_counts().sort_values()
         chart_view(_layout(px.bar(x=counts.values, y=counts.index, orientation="h",
                                        labels={"x": "Incidents", "y": "Technique"},
-                                       color_discrete_sequence=["#9B6DFF"]), max(220, 40 * len(counts))),
+                                       color_discrete_sequence=["#8B7CF6"]), max(220, 40 * len(counts))),
                         width="stretch", key="reports_techniques")
 
     st.markdown("#### Incident register")

@@ -78,7 +78,7 @@ class ConsistencyTests(unittest.TestCase):
     def test_critical_is_red_everywhere(self):
         # Palette from the UI brief; Python charts, the design system CSS and
         # the React control room must agree.
-        expected = {"Critical": "#FF405B", "High": "#FF9F43", "Medium": "#FACC15", "Low": "#22D3A6"}
+        expected = {"Critical": "#EF4D5A", "High": "#F08A3E", "Medium": "#E8B33E", "Low": "#3BB58A"}
         react_css = (ROOT / "dashboard/components/soc_control_room/src/styles.css").read_text(encoding="utf-8").lower()
         design_css = (ROOT / "dashboard/design_system.css").read_text(encoding="utf-8").lower()
         for severity, colour in expected.items():
