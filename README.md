@@ -46,11 +46,38 @@ Then open the local URL printed by Streamlit and upload a CSV. The source and bu
 
 ### Runtime limits and security defaults
 
-- **Local only.** The app has no login, so `.streamlit/config.toml` binds the server to `localhost`. Uploaded traffic, incidents, and the audit log are not reachable from the network. Only expose it on a trusted network, and only deliberately: `python -m streamlit run dashboard\app.py --server.address 0.0.0.0`.
-- **Uploads** are limited to 500 MB (`maxUploadSize`). Parsing and feature selection need several times the file size in RAM; every documented benchmark day file fits (the 4 GB CIC-IDS2018 Tuesday file does not).
+- **Local only.** The app has no login, so local runs should listen on this machine only. Create the per-user file `%USERPROFILE%\.streamlit\config.toml` (`~/.streamlit/config.toml` on macOS/Linux) with:
+
+  ```toml
+  [server]
+  address = "localhost"
+  maxUploadSize = 500
+  ```
+
+  This is kept out of the project's `.streamlit/config.toml` because that file is also used by Streamlit Community Cloud (see *Deploy on the web*). Only expose a local run on a trusted network, and only deliberately: `python -m streamlit run dashboard\app.py --server.address 0.0.0.0`.
+- **Uploads:** 500 MB locally with the file above; Streamlit's default 200 MB on Community Cloud (about 1 GB of RAM). Parsing and feature selection need several times the file size in RAM. Every documented benchmark day file fits locally; the 4 GB CIC-IDS2018 Tuesday file does not.
 - **Held-out metrics** are reported only when the validation and test partitions each hold at least 5 normal and 5 attack records. The test-set class counts are shown next to the metrics, with a caution when accuracy is 99.5% or higher (for example, CIC-IDS2018 brute-force flows are separable by a single feature such as `Fwd Seg Size Min`).
 - **Untrusted values:** dataset text is escaped before it is shown, and every CSV export neutralises spreadsheet formulas (cells starting with `=`, `+`, `-`, `@`).
 - **Errors** are shown briefly in the page; full tracebacks go to the terminal running Streamlit (logger `ai_threat_hunting.dashboard`).
+
+## Deploy on the web (Streamlit Community Cloud)
+
+1. Push this repository to GitHub.
+2. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub and choose **Create app → Deploy a public app from GitHub**. Select the repository, branch `main`, and main file `dashboard/app.py`. Under **Advanced settings** choose Python **3.12**.
+3. Optional, for threat-intelligence lookups: in **Advanced settings → Secrets**, add your keys as top-level entries (Community Cloud exposes them as environment variables):
+
+   ```toml
+   OTX_API_KEY = "..."
+   ABUSEIPDB_API_KEY = "..."
+   VIRUSTOTAL_API_KEY = "..."
+   ```
+4. After deployment, open the app's **Settings → Sharing** and restrict viewers to the email addresses you invite. The app has no login of its own, so do not leave it public.
+
+Limits on the hosted version:
+- Uploads are capped at 200 MB (about 1 GB of RAM). Use sampled benchmark files.
+- The **AI Security Analyst** needs a local Ollama server, so on the web it runs in evidence-only mode (no model answers).
+- Incidents, the threat-intelligence cache, saved runs, and the audit log are stored on the app's disk, which is reset when the app restarts or redeploys. Export what you need.
+- Everyone you invite shares the same incidents and audit log.
 
 ## Incident management and reports
 

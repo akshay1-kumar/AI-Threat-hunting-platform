@@ -1,11 +1,7 @@
-[server]
-# The app has no login. Listen on this machine only so uploaded traffic data
-# and incidents are not reachable from the local network. To expose it on a
-# trusted network, override explicitly: --server.address 0.0.0.0
-address = "localhost"
-# MB. Parsing plus feature selection needs several times the file size in RAM;
-# 500 MB fits every documented benchmark day file (largest about 385 MB).
-maxUploadSize = 500
+# Server settings are deliberately not pinned here: this file is also used by
+# Streamlit Community Cloud, where the default 200 MB upload limit fits its
+# ~1 GB of RAM. Local runs add localhost-only binding and a 500 MB upload limit
+# through the per-user file ~/.streamlit/config.toml (see README).
 
 [theme]
 base = "dark"
