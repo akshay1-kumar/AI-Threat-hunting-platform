@@ -88,13 +88,20 @@ def _registered_soc_control_room(build_fingerprint):
     )
 
 
-def render_soc_control_room(data):
-    """Render the bundled React console with a build-aware component key."""
+@st.cache_data(show_spinner=False)
+def _component_asset_hash(css_mtime_ns, js_mtime_ns):
+    """Hash of the built bundle; recomputed only when the files change."""
     css_path = SOC_COMPONENT_DIST / "soc-control-room.css"
     js_path = SOC_COMPONENT_DIST / "soc-control-room.js"
-    asset_hash = hashlib.sha256(
-        css_path.read_bytes() + js_path.read_bytes()
-    ).hexdigest()[:16]
+    return hashlib.sha256(css_path.read_bytes() + js_path.read_bytes()).hexdigest()[:16]
+
+
+def render_soc_control_room(data):
+    """Render the bundled React event board with a build-aware component key."""
+    asset_hash = _component_asset_hash(
+        (SOC_COMPONENT_DIST / "soc-control-room.css").stat().st_mtime_ns,
+        (SOC_COMPONENT_DIST / "soc-control-room.js").stat().st_mtime_ns,
+    )
     return _registered_soc_control_room(asset_hash)(
         data=data,
         key=f"soc-control-room-{asset_hash}",
@@ -269,6 +276,32 @@ def is_benign_label(value):
     if value is None or pd.isna(value):
         return False
     return str(value).strip().lower() in BENIGN_VALUES | {"normal traffic"}
+
+
+def dataset_times(dataset, column, index=None):
+    """Parsed timestamps for ``column``, parsed once per upload and reused.
+
+    Day-first is decided from the whole column (src/timestamps.py), so every
+    view of the same column agrees. ``index`` selects a subset of records.
+    """
+    cache = st.session_state.setdefault("parsed_timestamp_cache", {})
+    key = (st.session_state.get("dataset_fingerprint"), id(dataset), column, len(dataset))
+    if key not in cache:
+        cache[key] = parse_timestamps(dataset[column], dayfirst=infer_dayfirst(dataset[column]))
+    parsed = cache[key]
+    return parsed if index is None else parsed.loc[index]
+
+
+def map_by_unique(series, function):
+    """``series.map(function)`` evaluated once per distinct value.
+
+    Label columns hold a handful of distinct values across many rows, so this
+    avoids one Python call per record on large uploads. Missing values are
+    passed to ``function`` as None.
+    """
+    codes, uniques = pd.factorize(series, use_na_sentinel=True)
+    lookup = np.array([function(value) for value in uniques] + [function(None)], dtype=object)
+    return pd.Series(lookup[codes], index=series.index)
 
 
 def describe_dataset_label(value):
@@ -670,17 +703,15 @@ def render_alert_monitoring(dataset, results, label_column):
         records[f"_model_{column}"] = results[column]
     records["_record_index"] = records.index
     records["_event_type"] = (
-        records[attack_column].map(describe_dataset_label)
+        map_by_unique(records[attack_column], describe_dataset_label)
         if attack_column else "Not provided"
     )
     records["_attack_labelled"] = (
-        records[attack_column].notna() & ~records[attack_column].map(is_benign_label)
+        records[attack_column].notna() & ~map_by_unique(records[attack_column], is_benign_label).astype(bool)
         if attack_column else False
     )
     if timestamp_column:
-        records["_event_time"] = parse_timestamps(
-            records[timestamp_column], dayfirst=infer_dayfirst(dataset[timestamp_column])
-        )
+        records["_event_time"] = dataset_times(dataset, timestamp_column, records.index)
 
     if st.session_state.pop("soc_new_alerts_pending", False):
         notified = st.session_state.setdefault("soc_notified_alert_ids", set())
@@ -750,7 +781,7 @@ def render_alert_monitoring(dataset, results, label_column):
     attack_only = False
     if attack_column is not None and not alerts.empty:
         label_counts = (
-            dataset.loc[alerts.index, attack_column].map(display_record_value).value_counts()
+            map_by_unique(dataset.loc[alerts.index, attack_column], display_record_value).value_counts()
         )
         st.caption(
             f"Dataset labels ('{attack_column}') on the {len(alerts):,} flagged records: "
@@ -759,7 +790,7 @@ def render_alert_monitoring(dataset, results, label_column):
         attack_labelled = int(alerts["_attack_labelled"].sum())
         if attack_labelled == 0:
             dataset_attacks = int(
-                (dataset[attack_column].notna() & ~dataset[attack_column].map(is_benign_label)).sum()
+                (dataset[attack_column].notna() & ~map_by_unique(dataset[attack_column], is_benign_label).astype(bool)).sum()
             )
             if dataset_attacks:
                 st.warning(
@@ -941,10 +972,7 @@ def render_model_activity(dataset, results, training_history=None):
 
     timestamp_column = dataset_column(dataset, "timestamp")
     if timestamp_column:
-        times = parse_timestamps(
-            dataset.loc[results.index, timestamp_column],
-            dayfirst=infer_dayfirst(dataset[timestamp_column]),
-        )
+        times = dataset_times(dataset, timestamp_column, results.index)
         activity = pd.DataFrame({"time": times, "severity": results["severity"], "prediction": results["prediction"]}).dropna(subset=["time"])
         flagged_activity = activity.loc[activity["prediction"] == -1]
         if not flagged_activity.empty:
@@ -1859,6 +1887,7 @@ def clear_detection_state():
     keys = [
         "uploaded_dataset",
         "dataset_profile",
+        "parsed_timestamp_cache",
         "dataset_missing_value_count",
         "feature_cache_fingerprint",
         "cached_selected_features",

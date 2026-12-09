@@ -276,12 +276,12 @@ function ThreatConsole({ data, onInvestigate }) {
   };
 
   return (
-    <section className="scr-console" aria-label="Interactive threat operations console">
+    <section className="scr-console" aria-label="Interactive threat operations board">
       <header className="scr-console-header">
         <div className="scr-brand-mark"><Icon name="shield" size={25} /></div>
         <div className="scr-heading-copy">
           <div className="scr-eyebrow">SECURITY OPERATIONS CENTER <span> / </span> ANALYST WORKSPACE</div>
-          <h2>Threat operations console</h2>
+          <h2>Threat operations board</h2>
           <p>{data.modelName || "Anomaly detector"} · prioritize scored network events for analyst review.</p>
         </div>
         <div className="scr-dataset-pill"><span className="scr-status-dot" /> DATASET SNAPSHOT <small>NOT LIVE</small></div>

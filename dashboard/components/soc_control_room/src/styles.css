@@ -61,7 +61,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #50dcff; outline-
   color: #b3c8dc; background: rgba(6, 20, 34, .6); font-size: 9px; font-weight: 820; letter-spacing: .09em; white-space: nowrap;
 }
 .scr-dataset-pill small { padding-left: 8px; border-left: 1px solid rgba(138, 158, 178, .25); color: #7f93a8; font-size: 8px; }
-.scr-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #39d5ff; box-shadow: 0 0 12px rgba(57,213,255,.85); animation: scr-status 2.3s ease-in-out infinite; }
+.scr-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #39d5ff; box-shadow: 0 0 12px rgba(57,213,255,.85); }
 
 .scr-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .scr-metric { position: relative; min-height: 78px; padding: 12px 14px 11px; overflow: hidden; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(140deg, rgba(17, 37, 59, .86), rgba(8, 19, 34, .8)); box-shadow: inset 0 1px rgba(255,255,255,.035); transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
@@ -174,7 +174,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #50dcff; outline-
 .scr-alert-kicker { display: flex; align-items: center; gap: 8px; color: #ff899d; font-size: 8px; font-weight: 850; letter-spacing: .14em; }
 .scr-alert-card.is-high .scr-alert-kicker { color: #ffb074; }
 .scr-alert-kicker .scr-severity { margin-left: auto; }
-.scr-alert-pulse { width: 7px; height: 7px; border-radius: 50%; background: #ff3158; box-shadow: 0 0 12px rgba(255,49,88,.9); animation: scr-status 1.35s ease-in-out infinite; }
+.scr-alert-pulse { width: 7px; height: 7px; border-radius: 50%; background: #ff3158; box-shadow: 0 0 12px rgba(255,49,88,.9); }
 .scr-alert-card.is-high .scr-alert-pulse { background: #f97316; box-shadow: 0 0 12px rgba(249,115,22,.9); }
 .scr-alert-icon { display: grid; place-items: center; width: 46px; height: 46px; margin: 21px auto 11px; border: 1px solid rgba(255,49,88,.5); border-radius: 14px; color: #ff758d; background: rgba(255,49,88,.11); box-shadow: 0 0 24px rgba(255,49,88,.16), inset 0 1px rgba(255,255,255,.06); }
 .scr-alert-card.is-high .scr-alert-icon { border-color: rgba(249,115,22,.55); color: #ff9c5a; background: rgba(249,115,22,.11); box-shadow: 0 0 24px rgba(249,115,22,.14), inset 0 1px rgba(255,255,255,.06); }

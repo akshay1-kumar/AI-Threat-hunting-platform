@@ -9585,7 +9585,7 @@ function pe({ data: e, onInvestigate: t }) {
 	};
 	return /* @__PURE__ */ (0, x.jsxs)("section", {
 		className: "scr-console",
-		"aria-label": "Interactive threat operations console",
+		"aria-label": "Interactive threat operations board",
 		children: [
 			/* @__PURE__ */ (0, x.jsxs)("header", {
 				className: "scr-console-header",
@@ -9608,7 +9608,7 @@ function pe({ data: e, onInvestigate: t }) {
 									" ANALYST WORKSPACE"
 								]
 							}),
-							/* @__PURE__ */ (0, x.jsx)("h2", { children: "Threat operations console" }),
+							/* @__PURE__ */ (0, x.jsx)("h2", { children: "Threat operations board" }),
 							/* @__PURE__ */ (0, x.jsxs)("p", { children: [e.modelName || "Anomaly detector", " · prioritize scored network events for analyst review."] })
 						]
 					}),

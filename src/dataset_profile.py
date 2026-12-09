@@ -113,7 +113,9 @@ def _ip_share(values: pd.Series) -> float:
 
 
 def _numeric(values: pd.Series) -> pd.Series:
-    return pd.to_numeric(values, errors="coerce").replace([np.inf, -np.inf], np.nan)
+    # Via object dtype so nullable string columns give NaN, not pd.NA, for text.
+    numbers = pd.to_numeric(values.astype(object), errors="coerce").astype("float64")
+    return numbers.replace([np.inf, -np.inf], np.nan)
 
 
 def _range_share(values: pd.Series, low: float, high: float) -> float:

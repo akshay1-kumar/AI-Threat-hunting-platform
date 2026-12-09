@@ -36,3 +36,9 @@ textColor = "#EAF4FF"
 linkColor = "#82DEFF"
 borderColor = "#203B55"
 primaryColor = "#087EBB"
+
+[client]
+# Users see a short error message; tracebacks go only to the server log.
+showErrorDetails = "none"
+# Hide developer menu items (rerun, settings, clear cache) from viewers.
+toolbarMode = "viewer"

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-09 · Refactor: AI agent removed, CSV-aware dashboard, performance
+
+### Removed
+- AI Security Analyst page and `src/genai` (Groq/Ollama clients, retrieval, prompts, AI report draft) with their tests and docs. The untrusted-text sanitiser used by incidents moved to `src/safe_output.py`. See AI_AGENT_REMOVAL_REPORT.md.
+- Pre-upload placeholder dashboard (empty metrics, empty world map, stub sections) and the empty "Anomaly Score Distribution" column.
+- Eight continuous CSS animations and four of five backdrop blurs.
+
+### Added
+- `src/dataset_profile.py` and `config/column_aliases.json`: value-validated capability profile per upload, a capability panel, and a detection gate for files without usable features.
+- `tests/test_dataset_profile.py` (21 tests: 12 CSV scenarios, dynamic rendering, dataset switching, AI agent absent, no terminal UI), `tests/fixtures.py`, `tests/test_text_sanitizer.py`.
+
+### Changed
+- Map, timeline, source-IP and country charts, attack distribution, ATT&CK inputs, alert cards and sidebar links use only validated columns, and render only when supported.
+- Timestamp parsing: one inferred format with a per-value fallback (identical results, about 27x faster on 100k rows), and parsed once per upload.
+- Label-derived alert fields are computed once per distinct value; the component bundle hash is cached.
+- User-facing errors no longer show raw exception text; `showErrorDetails = "none"`, `toolbarMode = "viewer"`.
+- The React event board is titled "Threat operations board".
+- New upload clears dataset-specific widget state (filters, scatter axes, per-record notes, extracted IOCs).
+
+### Fixed
+- Text in a coordinate column crashed the range check (found by the new tests).
+
 ## 2026-12-09 · Web AI analyst
 
 ### Added

@@ -58,7 +58,7 @@ Then open the local URL printed by Streamlit and upload a CSV. The source and bu
 - **Uploads:** 500 MB locally with the file above; Streamlit's default 200 MB on Community Cloud (about 1 GB of RAM). Parsing and feature selection need several times the file size in RAM. Every documented benchmark day file fits locally; the 4 GB CIC-IDS2018 Tuesday file does not.
 - **Held-out metrics** are reported only when the validation and test partitions each hold at least 5 normal and 5 attack records. The test-set class counts are shown next to the metrics, with a caution when accuracy is 99.5% or higher (for example, CIC-IDS2018 brute-force flows are separable by a single feature such as `Fwd Seg Size Min`).
 - **Untrusted values:** dataset text is escaped before it is shown, and every CSV export neutralises spreadsheet formulas (cells starting with `=`, `+`, `-`, `@`).
-- **Errors** are shown briefly in the page; full tracebacks go to the terminal running Streamlit (logger `ai_threat_hunting.dashboard`).
+- **Errors** are shown as short messages in the page (`client.showErrorDetails = "none"`); full tracebacks go only to the server log (logger `ai_threat_hunting.dashboard`).
 
 ## Deploy on the web (Streamlit Community Cloud)
 
@@ -77,6 +77,20 @@ Limits on the hosted version:
 - Uploads are capped at 200 MB (about 1 GB of RAM). Use sampled benchmark files.
 - Incidents, the threat-intelligence cache, saved runs, and the audit log are stored on the app's disk, which is reset when the app restarts or redeploys. Export what you need.
 - Everyone you invite shares the same incidents and audit log.
+
+## The dashboard adapts to each CSV
+
+On upload, `src/dataset_profile.py` builds a capability profile, and the dashboard shows only what the file supports:
+
+| Section | Needs |
+|---|---|
+| Anomaly detection and evaluation | At least 2 usable numeric feature columns and 10 records |
+| Global threat map | A valid latitude/longitude pair (within ±90/±180, not mostly 0,0) |
+| Timeline and map time filter | A timestamp column whose text parses as dates |
+| Source IP charts, behavioural ATT&CK rules | IP columns whose values parse as IP addresses (plus a destination port for the ATT&CK rules) |
+| Attack distribution | An attack-category column, or a label that names attacks (not only benign/attack) |
+
+Column names are matched with the aliases in `config/column_aliases.json` (edit it to add your own names). A match is used only after its values pass the checks above. Under **Dataset overview**, the **Data capabilities** panel lists the recognised fields, the hidden analyses with their reasons, duplicate rows, and columns with many missing values. Nothing is drawn for unsupported sections: no empty charts and no placeholder map.
 
 ## Incident management and reports
 
