@@ -16,6 +16,7 @@ from streamlit.testing.v1 import AppTest
 from src.data_loader import load_csv
 from src.dataset_profile import MIN_ML_FEATURES, build_profile
 from src.evaluator import detect_label_column
+from tests.fixtures import open_hunt_tab, visit_hunt_tabs
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_PATH = str(ROOT / "dashboard" / "app.py")
@@ -210,27 +211,34 @@ class DynamicDashboardTests(unittest.TestCase):
     def test_network_dataset_shows_endpoint_charts_but_no_map(self):
         app = detect(upload(self.new_app(), network_frame(), "network.csv"))
         self.assert_clean(app)
+        self.assertIn("#### Flagged activity over time · uploaded file", markdown_text(app))
+        open_hunt_tab(app, "Network")
+        self.assert_clean(app)
         self.assertNotIn("Global Threat Map", subheaders(app))
         self.assertIn("#### Most frequent source IPs among flagged records", markdown_text(app))
-        self.assertIn("#### Flagged activity over time · uploaded file", markdown_text(app))
-        links = next(m.value for m in app.sidebar.markdown if "soc-nav" in m.value)
-        self.assertNotIn("soc-global-map", links)
+        self.assertIn("Suspicious communication paths", subheaders(app))
 
     def test_geo_dataset_shows_map_timeline_and_attack_distribution(self):
         app = detect(upload(self.new_app(), geo_frame(), "geo.csv"))
         self.assert_clean(app)
-        self.assertIn("Global Threat Map", subheaders(app))
         self.assertIn("#### Flagged activity over time · uploaded file", markdown_text(app))
         self.assertIn("#### Attack types among flagged records", markdown_text(app))
+        open_hunt_tab(app, "Network")
+        self.assertIn("Global Threat Map", subheaders(app))
 
     def test_numeric_only_dataset_shows_no_unsupported_sections(self):
         app = detect(upload(self.new_app(), numeric_only_frame(), "numeric.csv"))
         self.assert_clean(app)
-        text = markdown_text(app)
-        self.assertNotIn("Global Threat Map", subheaders(app))
-        self.assertNotIn("#### Flagged activity over time · uploaded file", text)
-        self.assertNotIn("#### Most frequent source IPs among flagged records", text)
-        self.assertFalse(any("Attack types among" in item for item in text))
+        supported_caption = [c.value for c in app.caption]
+        for tab, view in visit_hunt_tabs(app):
+            self.assert_clean(view)
+            text = markdown_text(view)
+            for hidden in ("Global Threat Map", "Suspicious communication paths", "Protocol distribution"):
+                self.assertNotIn(hidden, subheaders(view), tab)
+            self.assertNotIn("#### Flagged activity over time · uploaded file", text, tab)
+            self.assertNotIn("#### Most frequent source IPs among flagged records", text, tab)
+            self.assertFalse(any("Attack types among" in item for item in text), tab)
+        self.assertTrue(supported_caption)
         supported = next(c.value for c in app.caption if c.value.startswith("Supported for this file:"))
         self.assertIn("Anomaly detection", supported)
         for hidden in ("Geographical map", "Timeline", "Source / destination", "Attack distribution"):
@@ -251,7 +259,7 @@ class DynamicDashboardTests(unittest.TestCase):
         self.assertFalse(any("Traceback" in e.value for e in app.error))
 
     def test_switching_datasets_leaves_no_stale_results(self):
-        app = detect(upload(self.new_app(), geo_frame(), "first.csv"))
+        app = open_hunt_tab(detect(upload(self.new_app(), geo_frame(), "first.csv")), "Network")
         self.assertIn("Global Threat Map", subheaders(app))
         app.selectbox(key="map_severity_filter").set_value("High").run()
         first_results = app.session_state["detection_results"]
@@ -281,8 +289,9 @@ class RemovedFeatureTests(unittest.TestCase):
 
     def test_no_terminal_style_interface(self):
         app = detect(upload(AppTest.from_file(APP_PATH, default_timeout=180).run(), network_frame(), "n.csv"))
-        self.assertEqual(len(app.get("code")), 0)
-        self.assertEqual(len(app.get("exception")), 0)
+        for tab, view in visit_hunt_tabs(app):
+            self.assertEqual(len(view.get("code")), 0, tab)
+            self.assertEqual(len(view.get("exception")), 0, tab)
         config = (ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8")
         self.assertIn('showErrorDetails = "none"', config)
 

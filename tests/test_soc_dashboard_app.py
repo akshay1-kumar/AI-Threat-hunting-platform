@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
+from tests.fixtures import open_hunt_tab, visit_hunt_tabs
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,7 +62,14 @@ class SocDashboardAppTests(unittest.TestCase):
         next(button for button in app.button if "Start Threat Detection" in button.label).click().run(timeout=60)
 
         self.assertFalse([str(error.value) for error in app.exception])
-        self.assertGreaterEqual(len(app.get("plotly_chart")), 7)
+        # Results are split across tabs that render only when open.
+        charts = {}
+        for tab, view in visit_hunt_tabs(app):
+            self.assertFalse([str(error.value) for error in view.exception], tab)
+            charts[tab] = len(view.get("plotly_chart"))
+        self.assertGreaterEqual(sum(charts.values()), 7, charts)
+        self.assertGreaterEqual(charts["Overview"], 3, charts)
+        open_hunt_tab(app, "Events")
 
         next(button for button in app.button if button.label == "Acknowledge").click().run(timeout=30)
         self.assertFalse([str(error.value) for error in app.exception])

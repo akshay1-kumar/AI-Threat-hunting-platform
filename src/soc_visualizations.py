@@ -18,20 +18,24 @@ import plotly.graph_objects as go
 from src.timestamps import infer_dayfirst, parse_timestamps
 
 
+# Severity palette shared by every chart, badge and the React control room
+# (dashboard/design_system.css, dashboard/components/soc_control_room/src/styles.css).
 SEVERITY_COLORS = {
-    "Low": "#38BDF8",
+    "Low": "#22D3A6",
     "Medium": "#FACC15",
-    "High": "#F97316",
-    "Critical": "#FF3158",
-    "Normal": "#64748B",
+    "High": "#FF9F43",
+    "Critical": "#FF405B",
+    "Normal": "#475569",
+    "Informational": "#60A5FA",
 }
 
 SEVERITY_OUTLINES = {
-    "Low": "#0EA5E9",
+    "Low": "#14B892",
     "Medium": "#EAB308",
-    "High": "#EA580C",
-    "Critical": "#FF1744",
-    "Normal": "#475569",
+    "High": "#F2871F",
+    "Critical": "#E8283F",
+    "Normal": "#334155",
+    "Informational": "#3B82F6",
 }
 
 SEVERITY_ORDER = ["Critical", "High", "Medium", "Low", "Normal"]
@@ -426,7 +430,7 @@ def make_global_threat_map(map_data: dict) -> go.Figure:
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
             font={"color": "#D7E4F5", "family": "Inter, Segoe UI, sans-serif", "size": 12},
-            hoverlabel={"bgcolor": "#101A2B", "bordercolor": "#38BDF8", "font": {"color": "#EAF3FF"}},
+            hoverlabel={"bgcolor": "#111827", "bordercolor": "#253247", "font": {"color": "#E6EDF7"}},
         )
         return fig
 
@@ -535,7 +539,7 @@ def make_global_threat_map(map_data: dict) -> go.Figure:
         plot_bgcolor="rgba(0,0,0,0)",
         font={"color": "#D7E4F5", "family": "Inter, Segoe UI, sans-serif", "size": 12},
         legend={"orientation": "h", "yanchor": "bottom", "y": 0.01, "x": 0.02},
-        hoverlabel={"bgcolor": "#101A2B", "bordercolor": "#38BDF8", "font": {"color": "#EAF3FF"}},
+        hoverlabel={"bgcolor": "#111827", "bordercolor": "#253247", "font": {"color": "#E6EDF7"}},
         clickmode="event+select",
         transition={"duration": 350},
     )

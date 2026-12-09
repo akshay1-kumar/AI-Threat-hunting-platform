@@ -9,6 +9,8 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard.ui import chart_view, page_header
+
 from dashboard.views.mitre_attack import knowledge_base, mapping_report
 from src.incident.evidence_collector import collect_evidence, suggested_severity
 from src.incident.incident_manager import LEVELS, SEVERITIES, STATUSES, TRANSITIONS, IncidentStore
@@ -103,7 +105,7 @@ def _create_form(context: dict, store: IncidentStore) -> None:
 
 def _detail(store: IncidentStore, incident_id: str) -> None:
     incident = store.get(incident_id)
-    st.subheader(f"{incident.id} · {escape_markdown(incident.title)}", icon=":material/report:")
+    st.subheader(f"{incident.id} · {escape_markdown(incident.title)}")
     header = st.columns(5)
     header[0].metric("Severity", incident.severity)
     header[1].metric("Status", incident.status)
@@ -195,9 +197,8 @@ def _detail(store: IncidentStore, incident_id: str) -> None:
                 hover_data={"description": True, "actor": True},
                 labels={"time": "Time (UTC)", "type": "Event"},
             )
-            figure.update_layout(height=280, showlegend=False, margin={"l": 8, "r": 8, "t": 8, "b": 8},
-                                 paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5")
-            st.plotly_chart(figure, width="stretch", key=f"timeline_{incident.id}")
+            figure.update_layout(height=280, showlegend=False, margin={"l": 8, "r": 8, "t": 8, "b": 8})
+            chart_view(figure, width="stretch", key=f"timeline_{incident.id}")
             st.caption("Dataset events use the CSV's timestamps; analyst events use the time they were recorded.")
             st.dataframe(timeline.sort_values("time"), hide_index=True, width="stretch", height=260)
         for note in incident.notes:
@@ -238,7 +239,11 @@ def _detail(store: IncidentStore, incident_id: str) -> None:
 
 def render_incident_management_page(context: dict | None) -> None:
     st.markdown('<div id="soc-incidents"></div>', unsafe_allow_html=True)
-    st.title("Incident management", icon=":material/assignment_late:")
+    page_header(
+        "Incidents",
+        "Open, assign and track incidents created from flagged records, with a status history for each.",
+        eyebrow="Respond",
+    )
     st.caption("Open incidents from flagged records, collect evidence, record analyst decisions, and export reports. "
                "Every change is time-stamped in the incident timeline and the audit log.")
     store = incident_store()

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-09 · UI/UX redesign (enterprise SOC design system)
+
+### Added
+- Design system: `dashboard/design_system.css` (tokens, nav, cards, tabs, alerts, badges, 120–220 ms interaction motion, reduced-motion support), `dashboard/chart_theme.py` (one Plotly template for every chart, scroll-zoom off), `dashboard/ui.py` (brand, top bar, page header, section, severity badge, chart helper).
+- Bundled fonts in `dashboard/static/fonts/` with their SIL OFL licences, served through `[[theme.fontFaces]]`.
+- Threat Hunting results: severity donut, protocol distribution (needs a validated protocol column), suspicious communication paths (source → destination Sankey; needs both validated IP columns), highest-risk detections table.
+- Test helpers `open_hunt_tab` / `visit_hunt_tabs` in `tests/fixtures.py`.
+
+### Changed
+- Sidebar: brand, a navigation list with labels Overview, Threat Hunting, Investigations, Incidents, Threat Intelligence, MITRE ATT&CK, MITRE D3FEND, Detection Models, Reports. Internal page values are unchanged.
+- Hero banner replaced by a top bar: breadcrumb, dataset status, model status.
+- Threat Hunting results: a six-metric KPI row, then Overview / Events / Network / Model / Data & export tabs that render only when open.
+- Alert filters show only for fields the dataset has; "Show acknowledged" moved next to them.
+- The CSV uploader keeps the loaded file on every page (main drop zone on Threat Hunting, compact control in the sidebar elsewhere).
+- Every page uses the shared page header; section icons removed.
+- Severity palette per the brief: Critical #FF405B, High #FF9F43, Medium #FACC15, Low #22D3A6 (was blue), Informational #60A5FA. Applied to charts, badges and the React control room, which was also flattened (10 px radius, no glows) and rebuilt.
+- Attack-type chart coloured by category (benign labels neutral) instead of Critical red.
+
+### Removed
+- `dashboard/soc_theme.css`, the sidebar section links (replaced by tabs), the "Compact sidebar" toggle.
+
 ## 2026-12-09 · Refactor: AI agent removed, CSV-aware dashboard, performance
 
 ### Removed

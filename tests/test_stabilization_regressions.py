@@ -17,6 +17,7 @@ from src.evaluator import (
     heldout_size_problem,
 )
 from src.safe_output import csv_export_bytes, escape_markdown, neutralize_formula
+from tests.fixtures import visit_hunt_tabs
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -126,8 +127,10 @@ class DashboardRegressionTests(unittest.TestCase):
         app = self._upload(frame)
         next(b for b in app.button if "Start Threat Detection" in b.label).click().run()
         self.assertFalse(app.exception)
-        rendered = " ".join(item.value for item in app.markdown)
-        self.assertNotIn("![x](https://attacker.example", rendered)
+        for tab, view in visit_hunt_tabs(app):
+            self.assertFalse(view.exception, tab)
+            rendered = " ".join(item.value for item in view.markdown)
+            self.assertNotIn("![x](https://attacker.example", rendered, tab)
         summary = next(e.value for e in app.error if "suspicious records detected" in e.value)
         self.assertNotIn(", and", summary.split("Medium")[0])
 

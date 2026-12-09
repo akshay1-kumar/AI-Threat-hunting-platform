@@ -70,13 +70,13 @@ function ScoreTrace({ values }) {
       <svg className="scr-trace" viewBox="0 0 680 104" role="img" aria-label="Anomaly scores for the highest-ranked flagged records, ordered by rank">
         <defs>
           <linearGradient id="scr-trace-line" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0%" stopColor="#39d5ff" />
-            <stop offset="62%" stopColor="#5b9bff" />
-            <stop offset="100%" stopColor="#b06bff" />
+            <stop offset="0%" stopColor="#00d9ff" />
+            <stop offset="62%" stopColor="#397bff" />
+            <stop offset="100%" stopColor="#9b6dff" />
           </linearGradient>
           <linearGradient id="scr-trace-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#39d5ff" stopOpacity=".19" />
-            <stop offset="100%" stopColor="#39d5ff" stopOpacity="0" />
+            <stop offset="0%" stopColor="#00d9ff" stopOpacity=".19" />
+            <stop offset="100%" stopColor="#00d9ff" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[24, 52, 80].map((y) => <line key={y} x1="0" x2="680" y1={y} y2={y} className="scr-trace-grid" />)}
@@ -125,7 +125,7 @@ function ScatterPlot({ data, onSelect, selectedId }) {
   const xPosition = (value) => left + ((xBounds.transform(Number(value)) - xBounds.minimum) / (xBounds.maximum - xBounds.minimum)) * plotWidth;
   const yPosition = (value) => top + plotHeight - ((yBounds.transform(Number(value)) - yBounds.minimum) / (yBounds.maximum - yBounds.minimum)) * plotHeight;
   const ticks = [0, 0.5, 1];
-  const colors = { Critical: "#ff4168", High: "#ff8a43", Medium: "#facc15", Low: "#38bdf8" };
+  const colors = { Critical: "#ff405b", High: "#ff9f43", Medium: "#facc15", Low: "#22d3a6" };
 
   return (
     <div className="scr-scatter-wrap">

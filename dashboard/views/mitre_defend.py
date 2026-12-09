@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import streamlit as st
 
+from dashboard.ui import page_header
+
 from dashboard.views.mitre_attack import knowledge_base, mapping_report
 from src.mitre.defend_mapper import D3FEND_TACTIC_ORDER, recommendations_for
 from src.mitre.technique_database import ATTRIBUTION
@@ -11,7 +13,11 @@ from src.mitre.technique_database import ATTRIBUTION
 
 def render_mitre_defend_page(context: dict | None) -> None:
     st.markdown('<div id="soc-mitre-defend"></div>', unsafe_allow_html=True)
-    st.title("MITRE D3FEND recommendations", icon=":material/shield:")
+    page_header(
+        "MITRE D3FEND",
+        "Defensive countermeasures related to the ATT&CK techniques observed in this dataset.",
+        eyebrow="Intelligence",
+    )
     kb = knowledge_base()
     st.caption(
         f"D3FEND v{kb.d3fend_version}. Countermeasures come from MITRE's own ATT&CK-to-D3FEND "
@@ -60,7 +66,7 @@ def render_mitre_defend_page(context: dict | None) -> None:
     for recommendation in recommendations_for(selected, kb, tactics=tactics or None):
         records = evidence_counts.get(recommendation.technique_id)
         heading = f"{recommendation.technique_id} · {recommendation.technique}"
-        st.subheader(heading, icon=":material/security:")
+        st.subheader(heading)
         st.caption(
             f"Evidence: {records:,} mapped flagged records in this dataset."
             if records else "Not observed in the current detection run (browsing only)."

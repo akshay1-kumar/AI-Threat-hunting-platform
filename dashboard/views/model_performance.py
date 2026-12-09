@@ -8,21 +8,22 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard.ui import chart_view, page_header
+
 from src.model_comparison import MODEL_NAMES, SIGNAL_BANDS, compare_detectors_agreement
 from src.run_registry import dashboard_settings, list_runs, load_run_config
 
 
 SIGNAL_COLORS = {
-    "Very strong": "#A855F7", "Strong": "#F97316", "Moderate": "#FACC15",
-    "Weak": "#38BDF8", "Not available": "#64748B",
+    "Very strong": "#9B6DFF", "Strong": "#FF9F43", "Moderate": "#FACC15",
+    "Weak": "#60A5FA", "Not available": "#475569",
 }
 
 
 def _layout(figure, height=320):
     figure.update_layout(
         height=height, margin={"l": 8, "r": 8, "t": 8, "b": 8},
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
-    )
+        )
     return figure
 
 
@@ -35,7 +36,7 @@ def _apply_settings(settings: dict, message: str) -> None:
 
 
 def _current_run(results: pd.DataFrame, info: dict) -> None:
-    st.subheader("Current detection run", icon=":material/monitoring:")
+    st.subheader("Current detection run")
     flagged = results.loc[results["prediction"] == -1]
     columns = st.columns(4)
     columns[0].metric("Model", info.get("model_name", "—"))
@@ -67,7 +68,7 @@ def _current_run(results: pd.DataFrame, info: dict) -> None:
         labels={"reference_percentile": "Reference percentile of flagged records (%)",
                 "signal_strength": "Signal strength"},
     )
-    st.plotly_chart(_layout(figure), width="stretch", key="model_confidence_distribution")
+    chart_view(_layout(figure), width="stretch", key="model_confidence_distribution")
 
 
 def _heldout_results() -> None:
@@ -75,7 +76,7 @@ def _heldout_results() -> None:
     torch_evaluation = st.session_state.get("torch_evaluation")
     if not supervised and not torch_evaluation:
         return
-    st.subheader("Held-out evaluations already run", icon=":material/science:")
+    st.subheader("Held-out evaluations already run")
     rows = []
     for name, result in (
         ("ExtraTrees (supervised)", supervised),
@@ -102,7 +103,7 @@ def _heldout_results() -> None:
 
 
 def _agreement(context: dict) -> None:
-    st.subheader("Isolation Forest vs autoencoder · agreement", icon=":material/compare_arrows:")
+    st.subheader("Isolation Forest vs autoencoder · agreement")
     st.caption(
         "Trains both detectors on the same reference rows and scores every uploaded record. "
         "Without labels this measures agreement, not accuracy: neither model can be called "
@@ -152,15 +153,15 @@ def _agreement(context: dict) -> None:
             "records": [result["both_flagged"], result["only_isolation_forest"], result["only_autoencoder"]],
         }),
         x="group", y="records", color="group",
-        color_discrete_sequence=["#A855F7", "#39D5FF", "#F97316"],
+        color_discrete_sequence=["#9B6DFF", "#00D9FF", "#FF9F43"],
         labels={"group": "Flagged by", "records": "Records"},
     )
     figure.update_layout(showlegend=False)
-    st.plotly_chart(_layout(figure, 280), width="stretch", key="model_agreement_chart")
+    chart_view(_layout(figure, 280), width="stretch", key="model_agreement_chart")
 
 
 def _saved_runs(current_sha: str | None) -> None:
-    st.subheader("Saved run configurations", icon=":material/history:")
+    st.subheader("Saved run configurations")
     st.caption(
         "Every detection run saves its model settings, seeds, reference sampling, features, "
         "threshold, dataset SHA-256, and library versions under models/runs/. Applying a "
@@ -205,7 +206,11 @@ def _saved_runs(current_sha: str | None) -> None:
 
 def render_model_performance_page(context: dict | None) -> None:
     st.markdown('<div id="soc-model-performance-page"></div>', unsafe_allow_html=True)
-    st.title("Model performance", icon=":material/insights:")
+    page_header(
+        "Detection Models",
+        "Measured, held-out performance of the detection models, with saved runs to compare and re-apply.",
+        eyebrow="Analyse",
+    )
     st.caption(
         "Compare detectors on equal terms, check how strong each detection signal is, and "
         "reproduce earlier runs. No model is described as more accurate without measured evidence."

@@ -7,6 +7,8 @@ import json
 import pandas as pd
 import streamlit as st
 
+from dashboard.ui import chart_view, page_header
+
 from src.audit_log import read_audit_events
 from src.safe_output import escape_markdown
 from src.threat_intelligence import (
@@ -51,7 +53,7 @@ def _service() -> ThreatIntelService:
 
 
 INTEL_VERDICT_COLORS = {
-    "malicious": "#FF3158", "suspicious": "#F97316", "not_flagged": "#38BDF8", "unknown": "#64748B",
+    "malicious": "#FF405B", "suspicious": "#FF9F43", "not_flagged": "#22D3A6", "unknown": "#475569",
 }
 
 
@@ -71,9 +73,8 @@ def render_intel_statistics(history_rows: list[dict], *, key: str) -> None:
     )
     figure.update_layout(
         height=260, showlegend=False, margin={"l": 8, "r": 8, "t": 8, "b": 8},
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
-    )
-    st.plotly_chart(figure, width="stretch", key=key)
+        )
+    chart_view(figure, width="stretch", key=key)
     st.caption("'unknown' means no source had data for the indicator; it is not a malicious finding.")
 
 
@@ -154,7 +155,11 @@ def _render_results(enrichments) -> None:
 
 def render_threat_intelligence_page(dataset: pd.DataFrame | None) -> None:
     st.markdown('<div id="soc-threat-intelligence"></div>', unsafe_allow_html=True)
-    st.title("Threat intelligence", icon=":material/policy:")
+    page_header(
+        "Threat Intelligence",
+        "Indicators extracted from the uploaded file, enriched with reputation lookups (AbuseIPDB, VirusTotal, local watchlist) where configured.",
+        eyebrow="Intelligence",
+    )
     st.caption(
         "Check IP addresses, domains, URLs, and file hashes against AlienVault OTX, "
         "AbuseIPDB, VirusTotal, and a local watchlist. Reputation is context for an "
@@ -163,7 +168,7 @@ def render_threat_intelligence_page(dataset: pd.DataFrame | None) -> None:
 
     service = _service()
 
-    st.subheader("Sources", icon=":material/hub:")
+    st.subheader("Sources")
     status = pd.DataFrame(service.provider_status())
     status["configured"] = status["configured"].map({True: "Configured", False: "Not configured"})
     st.dataframe(status, hide_index=True, width="stretch")

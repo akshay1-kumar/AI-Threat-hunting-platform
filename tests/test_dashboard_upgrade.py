@@ -10,40 +10,46 @@ from streamlit.testing.v1 import AppTest
 from src.soc_visualizations import SEVERITY_COLORS, build_geospatial_threats
 from src.threat_intelligence.service import summarize_history
 from src.timestamps import infer_dayfirst, parse_timestamps
+from tests.fixtures import HUNT_TABS, open_hunt_tab
 from tests.test_soc_dashboard_app import make_smoke_dataset
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_PATH = str(ROOT / "dashboard" / "app.py")
+# Internal page values (stable: other pages navigate by them) and the labels
+# the sidebar shows for them, in sidebar order.
 PAGES = [
-    "Threat Dashboard", "Security Overview", "Investigate Threats & Remedies",
-    "Threat Intelligence", "MITRE ATT&CK", "MITRE D3FEND",
-    "Model Performance", "Incident Management", "Reports & Analytics",
+    "Security Overview", "Threat Dashboard", "Investigate Threats & Remedies",
+    "Incident Management", "Threat Intelligence", "MITRE ATT&CK", "MITRE D3FEND",
+    "Model Performance", "Reports & Analytics",
+]
+PAGE_LABELS = [
+    "Overview", "Threat Hunting", "Investigations", "Incidents", "Threat Intelligence",
+    "MITRE ATT&CK", "MITRE D3FEND", "Detection Models", "Reports",
 ]
 
 
-def sidebar_has_section_links(app) -> bool:
-    return any("soc-nav" in item.value for item in app.sidebar.markdown)
-
-
 class NavigationTests(unittest.TestCase):
-    def test_every_page_renders_without_upload_and_section_links_are_page_aware(self):
+    def test_every_page_renders_without_upload_and_results_tabs_follow_detection(self):
         app = AppTest.from_file(APP_PATH, default_timeout=120).run()
-        self.assertEqual(app.radio(key="app_page").options, PAGES)
+        self.assertEqual(app.radio(key="app_page").options, PAGE_LABELS)
+        self.assertEqual(app.radio(key="app_page").value, "Threat Dashboard")
         for page in PAGES:
             app.radio(key="app_page").set_value(page).run()
             self.assertEqual([str(e.value) for e in app.exception], [], page)
-            # No sections exist before an upload, so no links to them either.
-            self.assertFalse(sidebar_has_section_links(app), page)
+            # No results exist before an upload, so no results tabs either.
+            self.assertNotEqual([tab.label for tab in app.tabs][:len(HUNT_TABS)], HUNT_TABS, page)
 
         app.radio(key="app_page").set_value("Threat Dashboard").run()
         frame = make_smoke_dataset(200)
         app.file_uploader[0].set_value(("n.csv", frame.to_csv(index=False).encode(), "text/csv")).run()
         next(b for b in app.button if "Start Threat Detection" in b.label).click().run()
-        self.assertTrue(sidebar_has_section_links(app))
-        links = next(item.value for item in app.sidebar.markdown if "soc-nav" in item.value)
-        self.assertIn("soc-global-map", links)  # smoke data has valid coordinates
+        self.assertEqual([tab.label for tab in app.tabs], HUNT_TABS)
+        open_hunt_tab(app, "Network")
+        self.assertIn("Global Threat Map", [s.value for s in app.subheader])  # smoke data has coordinates
         app.radio(key="app_page").set_value("Security Overview").run()
-        self.assertFalse(sidebar_has_section_links(app))
+        self.assertEqual([str(e.value) for e in app.exception], [])
+        # The dataset stays loaded on other pages (uploader moves to the sidebar).
+        self.assertIn("uploaded_dataset", app.session_state)
 
     def test_overview_after_detection(self):
         frame = make_smoke_dataset(200).drop(columns=["Attack Type"])
@@ -70,12 +76,16 @@ class NavigationTests(unittest.TestCase):
 
 class ConsistencyTests(unittest.TestCase):
     def test_critical_is_red_everywhere(self):
-        self.assertEqual(SEVERITY_COLORS["Critical"], "#FF3158")
-        react_css = (ROOT / "dashboard/components/soc_control_room/src/styles.css").read_text(encoding="utf-8")
-        self.assertIn("#ff3158", react_css.lower())
-        self.assertEqual(SEVERITY_COLORS["Low"], "#38BDF8")
-        self.assertEqual(SEVERITY_COLORS["Medium"], "#FACC15")
-        self.assertEqual(SEVERITY_COLORS["High"], "#F97316")
+        # Palette from the UI brief; Python charts, the design system CSS and
+        # the React control room must agree.
+        expected = {"Critical": "#FF405B", "High": "#FF9F43", "Medium": "#FACC15", "Low": "#22D3A6"}
+        react_css = (ROOT / "dashboard/components/soc_control_room/src/styles.css").read_text(encoding="utf-8").lower()
+        design_css = (ROOT / "dashboard/design_system.css").read_text(encoding="utf-8").lower()
+        for severity, colour in expected.items():
+            self.assertEqual(SEVERITY_COLORS[severity], colour)
+            self.assertIn(colour.lower(), design_css)
+        for severity in ("Critical", "High", "Medium", "Low"):
+            self.assertIn(expected[severity].lower(), react_css)
 
     def test_day_first_decision_is_shared_across_subsets(self):
         column = pd.Series(["02/03/2018 10:00:00"] * 5 + ["14/03/2018 09:00:00"])

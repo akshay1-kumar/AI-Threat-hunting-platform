@@ -8,11 +8,13 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard.ui import chart_view, page_header
+
 from src.mitre.attack_mapper import MappingReport, build_timeline, map_detections
 from src.mitre.technique_database import ATTRIBUTION, MitreKnowledgeBase, load_knowledge_base
 
 
-CONFIDENCE_COLORS = {"high": "#FF3158", "medium": "#F97316", "low": "#FACC15"}
+CONFIDENCE_COLORS = {"high": "#FF405B", "medium": "#FF9F43", "low": "#FACC15"}
 DESCRIPTION_PREVIEW = 900
 
 
@@ -126,7 +128,11 @@ def _render_technique_detail(kb: MitreKnowledgeBase, report: MappingReport, tech
 
 def render_mitre_attack_page(context: dict | None) -> None:
     st.markdown('<div id="soc-mitre-attack"></div>', unsafe_allow_html=True)
-    st.title("MITRE ATT&CK", icon=":material/account_tree:")
+    page_header(
+        "MITRE ATT&CK",
+        "Techniques suggested by the dataset's attack labels, mapped onto the ATT&CK enterprise matrix.",
+        eyebrow="Intelligence",
+    )
     kb = knowledge_base()
     st.caption(
         f"ATT&CK Enterprise v{kb.attack_version}. Flagged records are mapped only when "
@@ -157,7 +163,7 @@ def render_mitre_attack_page(context: dict | None) -> None:
             "left unmapped rather than guessed."
         )
     else:
-        st.subheader("Potentially observed techniques", icon=":material/target:")
+        st.subheader("Potentially observed techniques")
         st.caption(
             "Confidence is the strongest evidence among the records: high = the dataset "
             "label names the behaviour; medium = a broad label category or traffic pattern."
@@ -175,9 +181,8 @@ def render_mitre_attack_page(context: dict | None) -> None:
         )
         distribution.update_layout(
             height=max(240, 46 * len(summary)), margin={"l": 8, "r": 8, "t": 8, "b": 8},
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
-        )
-        st.plotly_chart(distribution, width="stretch", key="mitre_technique_distribution")
+            )
+        chart_view(distribution, width="stretch", key="mitre_technique_distribution")
 
         rows = selection.selection.rows if selection and selection.selection else []
         selected_id = summary.iloc[rows[0]]["technique_id"] if rows else summary.iloc[0]["technique_id"]
@@ -193,7 +198,7 @@ def render_mitre_attack_page(context: dict | None) -> None:
 
 
 def _render_matrix(kb: MitreKnowledgeBase, summary: pd.DataFrame, report) -> None:
-    st.subheader("ATT&CK matrix", icon=":material/grid_view:")
+    st.subheader("ATT&CK matrix")
     show_all = st.toggle(
         "Show every technique", value=summary.empty, key="mitre_matrix_show_all",
         help="Off: only tactics with potentially observed techniques. Sub-techniques roll up to their parent cell.",
@@ -206,7 +211,7 @@ def _render_matrix(kb: MitreKnowledgeBase, summary: pd.DataFrame, report) -> Non
 
 
 def _render_timeline(report: MappingReport) -> None:
-    st.subheader("Attack investigation timeline", icon=":material/timeline:")
+    st.subheader("Attack investigation timeline")
     timeline = build_timeline(report.observations)
     if timeline.empty:
         st.info(
@@ -222,7 +227,6 @@ def _render_timeline(report: MappingReport) -> None:
     figure.update_layout(
         height=max(260, 60 * timeline["technique_id"].nunique()), showlegend=False,
         margin={"l": 8, "r": 8, "t": 8, "b": 8},
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
-    )
-    st.plotly_chart(figure, width="stretch", key="mitre_attack_timeline")
+        )
+    chart_view(figure, width="stretch", key="mitre_attack_timeline")
     st.caption("Times come from the uploaded file; this is not a live feed.")

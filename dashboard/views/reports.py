@@ -9,6 +9,8 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard.ui import chart_view, page_header
+
 from dashboard.views.incident_management import incident_store
 from src.incident.incident_manager import SEVERITIES, STATUSES
 from src.safe_output import csv_export_bytes
@@ -18,8 +20,7 @@ OPEN_STATUSES = {"Open", "Investigating", "Contained"}
 
 
 def _layout(figure, height=280):
-    figure.update_layout(height=height, showlegend=False, margin={"l": 8, "r": 8, "t": 8, "b": 8},
-                         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5")
+    figure.update_layout(height=height, showlegend=False, margin={"l": 8, "r": 8, "t": 8, "b": 8})
     return figure
 
 
@@ -35,7 +36,11 @@ def resolution_hours(incident) -> float | None:
 
 def render_reports_page(_context=None) -> None:
     st.markdown('<div id="soc-reports-analytics"></div>', unsafe_allow_html=True)
-    st.title("Reports & analytics", icon=":material/summarize:")
+    page_header(
+        "Reports",
+        "Summaries and exports of the current detection run, built only from the uploaded data.",
+        eyebrow="Analyse",
+    )
     st.caption("Incident statistics across this platform's incident records. Per-incident HTML and PDF "
                "reports are on the Incident Management page; the detection CSV report is on the Threat Dashboard.")
     incidents = incident_store().list()
@@ -71,15 +76,15 @@ def render_reports_page(_context=None) -> None:
     with left:
         st.markdown("#### Incidents by severity")
         counts = frame["severity"].value_counts().reindex(SEVERITIES, fill_value=0)
-        st.plotly_chart(_layout(px.bar(x=counts.index, y=counts.values, color=counts.index,
+        chart_view(_layout(px.bar(x=counts.index, y=counts.values, color=counts.index,
                                        color_discrete_map=SEVERITY_COLORS,
                                        labels={"x": "Severity", "y": "Incidents"})),
                         width="stretch", key="reports_severity")
     with right:
         st.markdown("#### Incidents by status")
         counts = frame["status"].value_counts().reindex(STATUSES, fill_value=0)
-        st.plotly_chart(_layout(px.bar(x=counts.index, y=counts.values, labels={"x": "Status", "y": "Incidents"},
-                                       color_discrete_sequence=["#39D5FF"])),
+        chart_view(_layout(px.bar(x=counts.index, y=counts.values, labels={"x": "Status", "y": "Incidents"},
+                                       color_discrete_sequence=["#00D9FF"])),
                         width="stretch", key="reports_status")
 
     techniques = frame["techniques"].str.split(", ").explode().replace("", pd.NA).dropna()
@@ -88,9 +93,9 @@ def render_reports_page(_context=None) -> None:
         st.caption("No incident has an evidence-backed ATT&CK technique.")
     else:
         counts = techniques.value_counts().sort_values()
-        st.plotly_chart(_layout(px.bar(x=counts.values, y=counts.index, orientation="h",
+        chart_view(_layout(px.bar(x=counts.values, y=counts.index, orientation="h",
                                        labels={"x": "Incidents", "y": "Technique"},
-                                       color_discrete_sequence=["#F97316"]), max(220, 40 * len(counts))),
+                                       color_discrete_sequence=["#9B6DFF"]), max(220, 40 * len(counts))),
                         width="stretch", key="reports_techniques")
 
     st.markdown("#### Incident register")

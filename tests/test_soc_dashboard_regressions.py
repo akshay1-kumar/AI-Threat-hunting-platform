@@ -6,19 +6,20 @@ from pathlib import Path
 import numpy as np
 from streamlit.testing.v1 import AppTest
 
+from tests.fixtures import open_hunt_tab
 from tests.test_soc_dashboard_app import make_smoke_dataset
 
 
 APP_PATH = str(Path(__file__).resolve().parents[1] / "dashboard" / "app.py")
 
 
-def run_detection(frame, name="regression.csv"):
+def run_detection(frame, name="regression.csv", tab="Events"):
     app = AppTest.from_file(APP_PATH, default_timeout=120).run()
     app.file_uploader[0].set_value(
         (name, frame.to_csv(index=False).encode("utf-8"), "text/csv")
     ).run()
     next(b for b in app.button if "Start Threat Detection" in b.label).click().run()
-    return app
+    return open_hunt_tab(app, tab)
 
 
 def exceptions(app):
@@ -35,7 +36,7 @@ def page_text(app):
 
 class DashboardRegressionTests(unittest.TestCase):
     def test_same_feature_on_both_scatter_axes_does_not_crash(self):
-        app = run_detection(make_smoke_dataset(120))
+        app = run_detection(make_smoke_dataset(120), tab="Network")
         x_feature = app.selectbox(key="anomaly_scatter_x").value
         app.selectbox(key="anomaly_scatter_y").set_value(x_feature).run()
 
@@ -78,7 +79,7 @@ class DashboardRegressionTests(unittest.TestCase):
     def test_two_class_label_with_attack_name_is_used_as_attack_type(self):
         frame = make_smoke_dataset(300).drop(columns=["Attack Type"])
         frame["Label"] = np.where(np.arange(len(frame)) % 3 == 0, "PortScan", "BENIGN")
-        app = run_detection(frame)
+        app = run_detection(frame, tab="Overview")
 
         texts = page_text(app)
         self.assertFalse(

@@ -37,3 +37,19 @@ def detection_context(rows=60):
         "columns": {"attack_type": "Label", "source_ip": "Src IP", "destination_ip": "Dst IP",
                     "destination_port": "Dst Port", "timestamp": "Timestamp"},
     }
+
+
+# Threat Hunting results are split into tabs that render only when open
+# (dashboard/app.py, HUNT_TABS). Tests open the tab that holds what they check.
+HUNT_TABS = ["Overview", "Events", "Network", "Model", "Data & export"]
+
+
+def open_hunt_tab(app, label):
+    app.session_state["hunt_view"] = label
+    return app.run()
+
+
+def visit_hunt_tabs(app):
+    """Open each results tab in turn and yield the app rendered with it."""
+    for label in HUNT_TABS:
+        yield label, open_hunt_tab(app, label)

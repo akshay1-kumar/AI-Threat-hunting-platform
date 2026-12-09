@@ -1,44 +1,70 @@
-# Server settings are deliberately not pinned here: this file is also used by
-# Streamlit Community Cloud, where the default 200 MB upload limit fits its
-# ~1 GB of RAM. Local runs add localhost-only binding and a 500 MB upload limit
-# through the per-user file ~/.streamlit/config.toml (see README).
+# Design system: theme tokens (colours, fonts, radii) for the whole app.
+# Component styling lives in dashboard/design_system.css, chart styling in
+# dashboard/chart_theme.py. Keep the three in step.
+#
+# Upload limit and localhost binding are deliberately not pinned here: this
+# file is also used by Streamlit Community Cloud (default 200 MB uploads for its
+# ~1 GB of RAM). Local runs add them through ~/.streamlit/config.toml (README).
 
-[theme]
-base = "dark"
-primaryColor = "#087EBB"
-backgroundColor = "#050B14"
-secondaryBackgroundColor = "#0C1828"
-textColor = "#EAF4FF"
-linkColor = "#82DEFF"
-borderColor = "#203B55"
-font = "sans serif"
-headingFontSizes = ["2.25rem", "1.8rem", "1.4rem", "1.15rem", "1rem", "0.9rem"]
-headingFontWeights = [750, 700, 650, 650, 600, 600]
-metricValueFontSize = "2rem"
-metricValueFontWeight = 700
-baseRadius = "14px"
-buttonRadius = "12px"
-showWidgetBorder = true
-showSidebarBorder = true
-chartCategoricalColors = ["#39D5FF", "#FACC15", "#F97316", "#B06BFF", "#FF3158", "#4287FF"]
-redColor = "#FF3158"
-orangeColor = "#F97316"
-yellowColor = "#FACC15"
-blueColor = "#38BDF8"
-violetColor = "#A855F7"
-paddingTop = "1rem"
-paddingBottom = "2rem"
-
-[theme.sidebar]
-backgroundColor = "#081321"
-secondaryBackgroundColor = "#0C1A2A"
-textColor = "#EAF4FF"
-linkColor = "#82DEFF"
-borderColor = "#203B55"
-primaryColor = "#087EBB"
+[server]
+# Serves dashboard/static/ (bundled fonts) at app/static/.
+enableStaticServing = true
 
 [client]
 # Users see a short error message; tracebacks go only to the server log.
 showErrorDetails = "none"
 # Hide developer menu items (rerun, settings, clear cache) from viewers.
 toolbarMode = "viewer"
+
+[theme]
+base = "dark"
+primaryColor = "#00D9FF"
+backgroundColor = "#080B12"
+secondaryBackgroundColor = "#111827"
+textColor = "#E6EDF7"
+linkColor = "#00D9FF"
+borderColor = "#253247"
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "8px"
+buttonRadius = "8px"
+baseFontSize = 14
+font = "Inter, ui-sans-serif, system-ui, sans-serif"
+headingFont = "Space Grotesk, Inter, ui-sans-serif, sans-serif"
+codeFont = "JetBrains Mono, ui-monospace, Consolas, monospace"
+headingFontSizes = ["28px", "19px", "16px", "14px", "13px", "12px"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontSize = "30px"
+metricValueFontWeight = 600
+chartCategoricalColors = ["#00D9FF", "#397BFF", "#9B6DFF", "#22D3A6", "#FACC15", "#FF9F43", "#FF405B", "#60A5FA"]
+redColor = "#FF405B"
+orangeColor = "#FF9F43"
+yellowColor = "#FACC15"
+greenColor = "#22D3A6"
+blueColor = "#397BFF"
+violetColor = "#9B6DFF"
+dataframeHeaderBackgroundColor = "#0C1220"
+paddingTop = "0.75rem"
+paddingBottom = "2rem"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/Inter-latin-wght.woff2"
+weight = "100 900"
+
+[[theme.fontFaces]]
+family = "Space Grotesk"
+url = "app/static/fonts/SpaceGrotesk-latin-wght.woff2"
+weight = "300 700"
+
+[[theme.fontFaces]]
+family = "JetBrains Mono"
+url = "app/static/fonts/JetBrainsMono-latin-wght.woff2"
+weight = "100 800"
+
+[theme.sidebar]
+backgroundColor = "#0C1220"
+secondaryBackgroundColor = "#111827"
+textColor = "#C9D4E5"
+borderColor = "#1D293B"
+primaryColor = "#00D9FF"

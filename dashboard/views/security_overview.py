@@ -6,6 +6,8 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard.ui import chart_view, page_header
+
 from dashboard.views.mitre_attack import mapping_report
 from dashboard.views.threat_intelligence import _shared_backend, render_intel_statistics
 from src.soc_visualizations import SEVERITY_COLORS
@@ -13,14 +15,13 @@ from src.timestamps import infer_dayfirst, parse_timestamps
 
 SEVERITIES = ["Critical", "High", "Medium", "Low"]
 SIGNAL_ORDER = ["Very strong", "Strong", "Moderate", "Weak"]
-SIGNAL_COLORS = {"Very strong": "#A855F7", "Strong": "#F97316", "Moderate": "#FACC15", "Weak": "#38BDF8"}
+SIGNAL_COLORS = {"Very strong": "#9B6DFF", "Strong": "#FF9F43", "Moderate": "#FACC15", "Weak": "#60A5FA"}
 
 
 def _layout(figure, height=300):
     figure.update_layout(
         height=height, margin={"l": 8, "r": 8, "t": 8, "b": 8},
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#D7E4F5",
-    )
+        )
     return figure
 
 
@@ -31,7 +32,7 @@ def _goto(page: str, label: str, key: str, column=st) -> None:
 
 
 def _coverage(coverage: dict) -> None:
-    st.subheader("Data coverage", icon=":material/fact_check:")
+    st.subheader("Data coverage")
     st.caption(
         "What this CSV can support. Sections that need missing fields stay empty instead "
         "of showing invented values."
@@ -66,7 +67,11 @@ def _coverage(coverage: dict) -> None:
 
 def render_security_overview_page(dataset, context: dict | None, coverage: dict | None) -> None:
     st.markdown('<div id="soc-security-overview"></div>', unsafe_allow_html=True)
-    st.title("Security overview", icon=":material/dashboard:")
+    page_header(
+        "Overview",
+        "Posture at a glance for the uploaded dataset: what was flagged, how severe, and where to look next.",
+        eyebrow="Monitor",
+    )
     st.caption("Dataset analysis summary across detection, ATT&CK mapping, and threat intelligence. Not live telemetry.")
 
     if dataset is None:
@@ -114,7 +119,7 @@ def render_security_overview_page(dataset, context: dict | None, coverage: dict 
                     color_discrete_map=SEVERITY_COLORS,
                 )
                 figure.update_traces(sort=False, textinfo="label+value")
-                st.plotly_chart(_layout(figure), width="stretch", key="overview_severity")
+                chart_view(_layout(figure), width="stretch", key="overview_severity")
             else:
                 st.info("No flagged records.")
         with right:
@@ -127,7 +132,7 @@ def render_security_overview_page(dataset, context: dict | None, coverage: dict 
                     labels={"x": "Signal strength vs reference traffic", "y": "Flagged records"},
                 )
                 figure.update_layout(showlegend=False)
-                st.plotly_chart(_layout(figure), width="stretch", key="overview_confidence")
+                chart_view(_layout(figure), width="stretch", key="overview_confidence")
                 st.caption("Signal strength ranks unusualness; it is not a probability of attack.")
             else:
                 st.info("Run detection again to compute confidence indicators.")
@@ -156,7 +161,7 @@ def render_security_overview_page(dataset, context: dict | None, coverage: dict 
                         color_discrete_map=SEVERITY_COLORS, category_orders={"severity": SEVERITIES},
                         labels={"time": "Dataset time (UTC)", "records": "Flagged records", "severity": "Severity"},
                     )
-                    st.plotly_chart(_layout(figure), width="stretch", key="overview_trend")
+                    chart_view(_layout(figure), width="stretch", key="overview_trend")
             else:
                 st.info("This CSV has no timestamp column, so trends over time cannot be shown.")
         with right:
@@ -172,7 +177,7 @@ def render_security_overview_page(dataset, context: dict | None, coverage: dict 
                     labels={"records": "Mapped flagged records", "technique_id": "ATT&CK technique"},
                     color_discrete_sequence=["#39D5FF"],
                 )
-                st.plotly_chart(_layout(figure), width="stretch", key="overview_techniques")
+                chart_view(_layout(figure), width="stretch", key="overview_techniques")
 
     st.markdown("#### Threat intelligence statistics")
     _providers, store = _shared_backend()

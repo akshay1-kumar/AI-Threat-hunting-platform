@@ -15,7 +15,7 @@ from src.incident.report_builder import render_html, render_pdf, report_sections
 from src.threat_intelligence.base import ReputationResult, Verdict
 from src.threat_intelligence.ioc_matcher import parse_indicator
 from src.threat_intelligence.service import Enrichment
-from tests.fixtures import detection_context
+from tests.fixtures import detection_context, open_hunt_tab
 from tests.test_soc_dashboard_app import make_smoke_dataset
 
 APP_PATH = str(Path(__file__).resolve().parents[1] / "dashboard" / "app.py")
@@ -147,6 +147,7 @@ class IncidentPageTests(unittest.TestCase):
         app = AppTest.from_file(APP_PATH, default_timeout=120).run()
         app.file_uploader[0].set_value(("i.csv", frame.to_csv(index=False).encode(), "text/csv")).run()
         next(b for b in app.button if "Start Threat Detection" in b.label).click().run()
+        open_hunt_tab(app, "Events")
         next(b for b in app.button if b.label == "Investigate").click().run()
         record = app.session_state["investigation_anomaly_record"]
         next(b for b in app.button if b.label == "Open an incident for this record").click().run()
